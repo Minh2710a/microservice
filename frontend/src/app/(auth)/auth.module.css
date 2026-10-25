@@ -315,3 +315,20 @@
     transform: rotate(360deg);
   }
 }
+
+.container { background: #f6f5f1; padding: 44px 20px 24px; }
+.logoWrapper { margin-bottom: 30px; }
+.card { max-width: 420px; padding: 34px; border-color: #e4e4df; border-radius: 14px; box-shadow: 0 12px 40px #13192105; }
+.eyebrow { color: #756346; font-size: 10px; font-weight: 700; letter-spacing: 2px; margin-bottom: 12px; }
+.title { font-size: 30px; font-weight: 600; letter-spacing: -1px; margin-bottom: 8px; }
+.subtitle { color: #687078; font-size: 14px; margin-bottom: 28px; }
+.formGroup { margin-bottom: 19px; }
+.input { height: 44px; border: 1px solid #c6cccd; border-radius: 6px; padding: 10px 12px; font-size: 14px; }
+.label { margin-bottom: 7px; font-weight: 600; }
+.primaryBtn, .secondaryBtn { height: 44px; border-radius: 6px; box-shadow: none; }
+.primaryBtn { font-size: 14px; font-weight: 600; }
+.secondaryBtn, .dividerSection { max-width: 420px; }
+.dividerText { background: #f6f5f1; }
+.footer { margin-top: 28px; }
+.copyright { margin-top: 12px; }
+@media (max-width: 480px) { .container { padding-top: 28px; } .card { padding: 25px; } }
