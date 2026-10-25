@@ -56,7 +56,41 @@ d:\project\web/
 
 ## 2. Cài Đặt và Cấu Hình Môi Trường
 
-### Bước 1: Điền thông tin vào `services/auth-service/.env`
+### Yêu cầu môi trường
+
+- **Node.js 20.9+** (Next.js 16 yêu cầu), kèm `npm`.
+- Tài khoản **[Neon](https://neon.tech)** (PostgreSQL) để lấy `DATABASE_URL`.
+- Tài khoản **[Upstash](https://upstash.com)** (Redis) để lấy `UPSTASH_REDIS_URL`.
+
+### Bước 1: Cài đặt dependencies
+
+Chạy lần lượt tại thư mục gốc của dự án:
+
+```bash
+npm install
+npm --prefix services/auth-service install
+npm --prefix frontend install
+```
+
+### Bước 2: Tạo file môi trường từ file mẫu
+
+Các file `.env` và `.env.local` bị `.gitignore` bỏ qua nên không có sẵn sau khi clone, cần copy từ file mẫu:
+
+```bash
+# macOS / Linux / Git Bash
+cp services/auth-service/.env.example services/auth-service/.env
+cp frontend/.env.local.example frontend/.env.local
+```
+
+```powershell
+# Windows PowerShell
+Copy-Item services/auth-service/.env.example services/auth-service/.env
+Copy-Item frontend/.env.local.example frontend/.env.local
+```
+
+`frontend/.env.local` giữ nguyên giá trị mặc định (`NEXT_PUBLIC_AUTH_API_URL=http://localhost:4001`) nếu chạy local.
+
+### Bước 3: Điền thông tin vào `services/auth-service/.env`
 
 Mở file `services/auth-service/.env` và cập nhật thông tin thực tế của bạn:
 
@@ -80,7 +114,7 @@ JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 ```
 
-### Bước 2: Khởi tạo bảng `users` trên NeonDB
+### Bước 4: Khởi tạo bảng `users` trên NeonDB
 
 Chạy lệnh sau tại thư mục gốc:
 
