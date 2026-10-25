@@ -1,0 +1,14 @@
+{
+  "name": "amazon-clone-microservices",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Amazon Clone Microservices - Week 1 Authentication",
+  "scripts": {
+    "auth:dev": "npm --prefix services/auth-service run dev",
+    "auth:start": "npm --prefix services/auth-service run start",
+    "auth:init-db": "npm --prefix services/auth-service run init-db",
+    "frontend:dev": "npm --prefix frontend run dev",
+    "frontend:build": "npm --prefix frontend run build",
+    "frontend:start": "npm --prefix frontend run start"
+  }
+}

@@ -1,0 +1,75 @@
+# =============================================================================
+# Amazon Clone Microservices - Root .gitignore
+# =============================================================================
+
+# 1. Dependencies & Package Managers (Rất nặng, không bao giờ push lên Git)
+node_modules/
+*/node_modules/
+services/*/node_modules/
+frontend/node_modules/
+.pnp
+.pnp.js
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# 2. Next.js & Frontend Build Outputs / Cache
+.next/
+*/.next/
+out/
+*/out/
+build/
+*/build/
+dist/
+*/dist/
+.vercel/
+
+# 3. Cache & TypeScript build info
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# 4. Logs & Debugging
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+lerna-debug.log*
+
+# 5. OS & Editor Specific Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.pem
+*.key
+*.cert
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.sublime-project
+*.sublime-workspace
+
+# 6. Environment Variables (.env)
+# -----------------------------------------------------------------------------
+# ⚠️ CẢNH BÁO BẢO MẬT:
+# - Nếu bạn push lên Public Repository: BẮT BUỘC giữ các dòng .env bên dưới
+#   để tránh bị lộ chuỗi kết nối NeonDB & token Upstash Redis ra Internet.
+# - Nếu Repo là PRIVATE 100% (chỉ nhóm bạn thấy) và bạn muốn các bạn trong nhóm
+#   clone về chạy được ngay mà không cần cấu hình: Hãy đặt dấu # trước dòng .env bên dưới.
+# -----------------------------------------------------------------------------
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Luôn luôn commit file mẫu .env.example để thành viên trong nhóm biết cách cấu hình
+!.env.example
+!*/.env.example
+!.env.local.example
+!*/.env.local.example

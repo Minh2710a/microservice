@@ -1,0 +1,83 @@
+:root {
+  /* Amazon Color Palette */
+  --amazon-navy: #131921;
+  --amazon-navy-light: #232f3e;
+  --amazon-orange: #ff9900;
+  --amazon-orange-hover: #e47911;
+  --amazon-yellow: #ffd814;
+  --amazon-yellow-hover: #f7ca00;
+  --amazon-yellow-active: #f0b800;
+  --amazon-yellow-border: #fcd200;
+  --amazon-secondary-btn-bg: #f0f2f2;
+  --amazon-secondary-btn-hover: #e3e6e6;
+
+  /* Neutrals & Borders */
+  --amazon-bg: #f8f9fa;
+  --amazon-card-bg: #ffffff;
+  --amazon-text-primary: #0f1111;
+  --amazon-text-secondary: #565959;
+  --amazon-text-muted: #767676;
+  --amazon-border: #d5d9d9;
+  --amazon-border-dark: #888c8c;
+  --amazon-divider: #e7e7e7;
+
+  /* Focus & Interactive States */
+  --amazon-focus-border: #e77600;
+  --amazon-focus-shadow: 0 0 3px 2px rgba(228, 121, 17, 0.5);
+  --amazon-link: #007185;
+  --amazon-link-hover: #c7511f;
+
+  /* Feedback & Alerts */
+  --amazon-error-red: #c40000;
+  --amazon-error-bg: #fcf4f4;
+  --amazon-error-border: #c40000;
+  --amazon-success-green: #067d62;
+
+  /* Typography */
+  --font-family: "Amazon Ember", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-subtle: 0 1px 2px rgba(15, 17, 17, 0.15);
+  --shadow-card: 0 2px 5px rgba(213, 217, 217, 0.5);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  font-family: var(--font-family);
+  color: var(--amazon-text-primary);
+  background-color: var(--amazon-card-bg);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: var(--amazon-link);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+a:hover {
+  color: var(--amazon-link-hover);
+  text-decoration: underline;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+}
