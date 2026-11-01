@@ -12,6 +12,14 @@ const app = express();
 const PORT = process.env.PORT || 4001;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
+// Behind a reverse proxy / load balancer set TRUST_PROXY (e.g. 1) so that req.ip (used by the
+// rate limiter and the device list) is the real client IP. Leave unset when exposed directly,
+// otherwise clients could spoof X-Forwarded-For and dodge the rate limits.
+if (process.env.TRUST_PROXY) {
+  const trustProxy = Number(process.env.TRUST_PROXY);
+  app.set('trust proxy', Number.isNaN(trustProxy) ? process.env.TRUST_PROXY : trustProxy);
+}
+
 // Configure CORS for Next.js frontend with credentials
 const allowedOrigins = [
   CLIENT_URL,

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 /**
  * Next.js Middleware for protecting routes:
- * - Redirect unauthenticated users away from /orders and /checkout to /signin?redirect=...
+ * - Redirect unauthenticated users away from /orders, /checkout and /account to /signin?redirect=...
  */
 export function middleware(request) {
   const { pathname, search } = request.nextUrl;
@@ -17,7 +17,9 @@ export function middleware(request) {
   );
 
   const isProtectedRoute =
-    pathname.startsWith('/orders') || pathname.startsWith('/checkout');
+    pathname.startsWith('/orders') ||
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/account');
 
   // If user is not authenticated and tries to access protected pages
   if (isProtectedRoute && !isAuthenticated) {
@@ -34,5 +36,6 @@ export const config = {
   matcher: [
     '/orders/:path*',
     '/checkout/:path*',
+    '/account/:path*',
   ],
 };

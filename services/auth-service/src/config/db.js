@@ -13,7 +13,7 @@ const poolConfig = process.env.DATABASE_URL
       },
       max: 10,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000,
+      connectionTimeoutMillis: 30000, // 30s for Neon serverless wake-up (cold-start)
     }
   : {
       host: process.env.PG_HOST || 'localhost',
@@ -45,6 +45,29 @@ export const query = async (text, params) => {
   }
 };
 
+/**
+ * Run `fn(client)` inside a single PostgreSQL transaction.
+ * Commits when `fn` resolves, rolls back (and rethrows) when it throws.
+ */
+export const withTransaction = async (fn) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      console.error('[NeonDB Rollback Error]:', rollbackError.message);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
 export const testDbConnection = async () => {
   try {
     const res = await pool.query('SELECT NOW() as current_time, current_database() as db_name');
@@ -60,5 +83,6 @@ export const testDbConnection = async () => {
 export default {
   pool,
   query,
+  withTransaction,
   testDbConnection,
 };

@@ -11,7 +11,7 @@ function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedRedirect = searchParams.get('redirect');
-  const redirectTarget = ['/', '/orders', '/checkout'].includes(requestedRedirect) ? requestedRedirect : '/';
+  const redirectTarget = ['/', '/orders', '/checkout', '/account'].includes(requestedRedirect) ? requestedRedirect : '/';
 
   const { signin } = useAuth();
 
