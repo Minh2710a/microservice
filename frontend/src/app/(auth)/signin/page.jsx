@@ -10,8 +10,7 @@ import styles from '../auth.module.css';
 function SignInContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const requestedRedirect = searchParams.get('redirect');
-  const redirectTarget = ['/', '/orders', '/checkout'].includes(requestedRedirect) ? requestedRedirect : '/';
+  const redirectTarget = searchParams.get('redirect') || '/';
 
   const { signin } = useAuth();
 
@@ -20,6 +19,7 @@ function SignInContent() {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
 
   const validate = () => {
     const errors = {};
@@ -66,7 +66,7 @@ function SignInContent() {
 
       {/* Main Sign In Card */}
       <div className={styles.card}>
-        <p className={styles.eyebrow}>YOUR ACCOUNT</p><h1 className={styles.title}>Welcome back</h1><p className={styles.subtitle}>Sign in to continue to Amazon Clone.</p>
+        <h1 className={styles.title}>Sign in</h1>
 
         {/* Amazon Error Alert Box */}
         {error && (
@@ -89,7 +89,7 @@ function SignInContent() {
           {/* Email field */}
           <div className={styles.formGroup}>
             <label htmlFor="emailInput" className={styles.label}>
-              Email address
+              Email or mobile phone number
             </label>
             <input
               id="emailInput"
@@ -125,6 +125,16 @@ function SignInContent() {
               <label htmlFor="passwordInput" className={styles.label}>
                 Password
               </label>
+              <a
+                href="#forgot-password"
+                onClick={(e) => {
+                  e.preventDefault();
+                  alert('Password reset link is not required for Week 1 authentication flow.');
+                }}
+                style={{ fontSize: 12 }}
+              >
+                Forgot your password?
+              </a>
             </div>
             <input
               id="passwordInput"
@@ -155,10 +165,42 @@ function SignInContent() {
             className={styles.primaryBtn}
             disabled={submitting}
           >
-            {submitting ? 'Signing in…' : 'Sign in'}
+            {submitting ? <div className={styles.spinner} /> : 'Sign in'}
           </button>
         </form>
 
+        {/* Disclaimer */}
+        <p className={styles.disclaimer}>
+          By continuing, you agree to Amazon&apos;s{' '}
+          <a href="#conditions">Conditions of Use</a> and{' '}
+          <a href="#privacy">Privacy Notice</a>.
+        </p>
+
+        {/* Need Help Accordion */}
+        <button
+          type="button"
+          className={styles.helpToggle}
+          onClick={() => setShowHelp(!showHelp)}
+        >
+          <span>{showHelp ? '▾' : '▸'}</span> Need help?
+        </button>
+
+        {showHelp && (
+          <div className={styles.helpContent}>
+            <p>
+              <a href="#forgot-password">Forgot your password?</a>
+            </p>
+            <p style={{ marginTop: 6 }}>
+              <a href="#other-issues">Other issues with Sign-In</a>
+            </p>
+          </div>
+        )}
+
+        {/* Business account info */}
+        <div className={styles.businessNotice}>
+          <div className={styles.businessTitle}>Buying for work?</div>
+          <a href="#business-account">Shop on Amazon Business</a>
+        </div>
       </div>
 
       {/* New to Amazon Divider */}
@@ -183,9 +225,13 @@ function SignInContent() {
       {/* Footer */}
       <footer className={styles.footer}>
         <div className={styles.footerDivider} />
-<Link href="/">← Back to home</Link>
+        <div className={styles.footerLinks}>
+          <a href="#conditions">Conditions of Use</a>
+          <a href="#privacy">Privacy Notice</a>
+          <a href="#help">Help</a>
+        </div>
         <p className={styles.copyright}>
-          Amazon Clone · Authentication preview
+          © 1996–2026, Amazon.com, Inc. or its affiliates
         </p>
       </footer>
     </div>

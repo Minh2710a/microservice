@@ -1,3 +1,9 @@
+# Catalog update
+
+Phân hệ sản phẩm đã được bổ sung. Xem **[CATALOG.md](CATALOG.md)** để cài đặt, cấu hình Atlas/Redis/R2, cấp role và chạy demo.
+
+---
+
 # Amazon Clone - Microservices Architecture (Week 1: Authentication)
 
 Dự án Amazon Clone chạy native (không dùng Docker), triển khai tính năng **Authentication (Sign Up, Sign In, Sign Out, Refresh Token, Get Current User)** cho Week 1.

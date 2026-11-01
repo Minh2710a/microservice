@@ -10,8 +10,7 @@ import styles from '../auth.module.css';
 function SignUpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const requestedRedirect = searchParams.get('redirect');
-  const redirectTarget = ['/', '/orders', '/checkout'].includes(requestedRedirect) ? requestedRedirect : '/';
+  const redirectTarget = searchParams.get('redirect') || '/';
 
   const { signup, signin } = useAuth();
 
@@ -84,7 +83,7 @@ function SignUpContent() {
 
       {/* Main Sign Up Card */}
       <div className={styles.card}>
-        <p className={styles.eyebrow}>GET STARTED</p><h1 className={styles.title}>Create account</h1><p className={styles.subtitle}>A few details, and you’re ready to go.</p>
+        <h1 className={styles.title}>Create account</h1>
 
         {/* Amazon Error Alert Box */}
         {error && (
@@ -135,7 +134,7 @@ function SignUpContent() {
           {/* Email field */}
           <div className={styles.formGroup}>
             <label htmlFor="signupEmailInput" className={styles.label}>
-              Email address
+              Mobile number or email
             </label>
             <input
               id="signupEmailInput"
@@ -229,12 +228,19 @@ function SignUpContent() {
             disabled={submitting}
           >
             {submitting ? (
-              'Creating account…'
+              <div className={styles.spinner} />
             ) : (
               'Create your Amazon account'
             )}
           </button>
         </form>
+
+        {/* Disclaimer */}
+        <p className={styles.disclaimer}>
+          By creating an account, you agree to Amazon&apos;s{' '}
+          <a href="#conditions">Conditions of Use</a> and{' '}
+          <a href="#privacy">Privacy Notice</a>.
+        </p>
 
         {/* Already have an account */}
         <div className={styles.switchPrompt}>
@@ -250,14 +256,23 @@ function SignUpContent() {
           </Link>
         </div>
 
+        {/* Business account info */}
+        <div className={styles.businessNotice}>
+          <div className={styles.businessTitle}>Buying for work?</div>
+          <a href="#business-account">Create a free business account</a>
+        </div>
       </div>
 
       {/* Footer */}
       <footer className={styles.footer}>
         <div className={styles.footerDivider} />
-<Link href="/">← Back to home</Link>
+        <div className={styles.footerLinks}>
+          <a href="#conditions">Conditions of Use</a>
+          <a href="#privacy">Privacy Notice</a>
+          <a href="#help">Help</a>
+        </div>
         <p className={styles.copyright}>
-          Amazon Clone · Authentication preview
+          © 1996–2026, Amazon.com, Inc. or its affiliates
         </p>
       </footer>
     </div>
