@@ -1,0 +1,290 @@
+.section {
+  background: #fff;
+  border: 1px solid #e1e3df;
+  border-radius: 10px;
+  padding: 26px 28px;
+  margin-bottom: 24px;
+}
+
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #eceee9;
+  padding-bottom: 18px;
+  margin-bottom: 8px;
+}
+
+.sectionHeader h2 {
+  margin-bottom: 4px;
+}
+
+.sectionHint {
+  font-size: 12px;
+  color: #747d75;
+  max-width: 520px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid #f1f2ed;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.rowMain {
+  min-width: 0;
+}
+
+.rowTitle {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rowMeta {
+  font-size: 12px;
+  color: #747d75;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #f4f5f1;
+  color: #5a625d;
+}
+
+.badgeGreen {
+  background: #e3f1e6;
+  color: #25603a;
+}
+
+.badgeAmber {
+  background: #fdf0d5;
+  color: #8a5a00;
+}
+
+.badgeRed {
+  background: #fbe3e1;
+  color: #a12622;
+}
+
+.btn {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #cdd1d1;
+  background: #fff;
+  color: #28323b;
+}
+
+.btn:hover:not(:disabled) {
+  background: #f7fafa;
+}
+
+.btnPrimary {
+  background: #ffd814;
+  border-color: #edc811;
+  color: #17202a;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: #f3cd13;
+}
+
+.btnDanger {
+  color: #a12622;
+  border-color: #e3b9b6;
+}
+
+.btnDanger:hover:not(:disabled) {
+  background: #fdf3f2;
+}
+
+.notice {
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin: 14px 0 4px;
+}
+
+.noticeError {
+  background: #fdf3f2;
+  border: 1px solid #e3b9b6;
+  color: #a12622;
+}
+
+.noticeSuccess {
+  background: #eef7f0;
+  border: 1px solid #b9d9c2;
+  color: #25603a;
+}
+
+.empty {
+  color: #7a827c;
+  font-size: 13px;
+  padding: 20px 0 6px;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 18px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #eceee9;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fieldFull {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea {
+  border: 1px solid #c6cccd;
+  border-radius: 6px;
+  padding: 9px 11px;
+  font-size: 13px;
+  background: #fff;
+  color: #17202a;
+  width: 100%;
+}
+
+.field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: #e77600;
+  box-shadow: 0 0 3px 2px rgba(228, 121, 17, 0.35);
+}
+
+.fieldInvalid input,
+.fieldInvalid select,
+.fieldInvalid textarea {
+  border-color: #c40000;
+}
+
+.fieldError {
+  color: #c40000;
+  font-size: 11px;
+}
+
+.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkbox input {
+  width: auto;
+}
+
+.formActions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 10px;
+}
+
+.profileGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.profileGrid dt {
+  font-size: 11px;
+  color: #798079;
+  margin-bottom: 2px;
+}
+
+.profileGrid dd {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.reviewNote {
+  font-size: 12px;
+  margin-top: 8px;
+  background: #f7f7f3;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.inlineInput {
+  border: 1px solid #c6cccd;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12px;
+  min-width: 190px;
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 22px 18px;
+  }
+
+  .form {
+    grid-template-columns: 1fr;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rowActions {
+    justify-content: flex-start;
+  }
+}
+

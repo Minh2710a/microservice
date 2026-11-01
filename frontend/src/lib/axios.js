@@ -4,19 +4,6 @@ const AUTH_BASE_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:
 
 // In-memory access token storage
 let currentAccessToken = null;
-let isRefreshing = false;
-let failedQueue = [];
-
-const processQueue = (error, token = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
 
 export const setAccessToken = (token) => {
   currentAccessToken = token;
@@ -25,6 +12,56 @@ export const setAccessToken = (token) => {
 export const getAccessToken = () => {
   return currentAccessToken;
 };
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const performRefresh = async () => {
+  // The backend rotates the refresh token on every call. If another request (another tab)
+  // rotated it a split second ago it answers 409 REFRESH_IN_PROGRESS: the new cookie is
+  // already on its way, so wait briefly and retry once with it.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      // Call refresh endpoint with credentials (cookie is sent automatically)
+      const { data } = await axios.post(
+        `${AUTH_BASE_URL}/api/auth/refresh`,
+        {},
+        { withCredentials: true }
+      );
+      setAccessToken(data.accessToken);
+      return data;
+    } catch (error) {
+      const retryable = error.response?.data?.code === 'REFRESH_IN_PROGRESS';
+      if (retryable && attempt === 0) {
+        await sleep(500);
+        continue;
+      }
+      throw error;
+    }
+  }
+  return null;
+};
+
+// Single-flight: refresh tokens are single-use, so concurrent callers (AuthContext on mount,
+// the 401 interceptor, React StrictMode double effects...) MUST share one request. Sending
+// the same token twice would look like token theft to the backend.
+let refreshPromise = null;
+
+/**
+ * Exchange the httpOnly refresh cookie for a new access token (and a rotated refresh cookie).
+ * Resolves with { accessToken, user }.
+ */
+export const refreshSession = () => {
+  if (!refreshPromise) {
+    refreshPromise = performRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+};
+
+/** True when the backend says this refresh token is definitely no longer valid. */
+export const isSessionGone = (error) =>
+  error?.response?.status === 401 || error?.response?.status === 404;
 
 const api = axios.create({
   baseURL: AUTH_BASE_URL,
@@ -70,50 +107,26 @@ api.interceptors.response.use(
     if (originalRequest._retry) {
       return Promise.reject(error);
     }
-
-    if (isRefreshing) {
-      // If a refresh is already underway, push this request into queue
-      return new Promise((resolve, reject) => {
-        failedQueue.push({ resolve, reject });
-      })
-        .then((token) => {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return api(originalRequest);
-        })
-        .catch((err) => Promise.reject(err));
-    }
-
     originalRequest._retry = true;
-    isRefreshing = true;
 
     try {
-      // Call refresh endpoint with credentials (cookie is sent automatically)
-      const { data } = await axios.post(
-        `${AUTH_BASE_URL}/api/auth/refresh`,
-        {},
-        { withCredentials: true }
-      );
-
-      const newAccessToken = data.accessToken;
-      setAccessToken(newAccessToken);
-
-      processQueue(null, newAccessToken);
+      const { accessToken } = await refreshSession();
 
       // Retry original request with new token
-      originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
       return api(originalRequest);
     } catch (refreshError) {
-      processQueue(refreshError, null);
-      setAccessToken(null);
+      // Only end the session when the backend says it is gone (not on 503 / network errors)
+      if (isSessionGone(refreshError)) {
+        setAccessToken(null);
 
-      // Dispatch event so AuthContext or UI can react to session expiration
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('auth:session_expired'));
+        // Dispatch event so AuthContext or UI can react to session expiration
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('auth:session_expired'));
+        }
       }
 
       return Promise.reject(refreshError);
-    } finally {
-      isRefreshing = false;
     }
   }
 );

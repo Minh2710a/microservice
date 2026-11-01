@@ -7,6 +7,7 @@
     "auth:dev": "npm --prefix services/auth-service run dev",
     "auth:start": "npm --prefix services/auth-service run start",
     "auth:init-db": "npm --prefix services/auth-service run init-db",
+    "auth:create-admin": "npm --prefix services/auth-service run create-admin --",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
     "frontend:start": "npm --prefix frontend run start"

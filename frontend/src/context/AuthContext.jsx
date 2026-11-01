@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import api, { setAccessToken } from '@/lib/axios';
+import api, { setAccessToken, refreshSession, isSessionGone } from '@/lib/axios';
 
 const AuthContext = createContext(null);
 
@@ -36,20 +36,23 @@ export const AuthProvider = ({ children }) => {
     }
 
     try {
-      // Attempt to refresh token using the httpOnly cookie
-      const { data } = await api.post('/api/auth/refresh');
+      // Attempt to refresh token using the httpOnly cookie (shared, single-flight request)
+      const data = await refreshSession();
       if (data?.accessToken && data?.user) {
         setAccessToken(data.accessToken);
         setAccessTokenState(data.accessToken);
         setUser(data.user);
         setAuthSessionCookie(true);
       }
-    } catch {
-      // Not logged in or expired refresh token
+    } catch (error) {
+      // Not logged in or expired / revoked refresh token
       setAccessToken(null);
       setAccessTokenState(null);
       setUser(null);
-      setAuthSessionCookie(false);
+      // Keep the indicator cookie on temporary failures (backend / Redis unavailable)
+      if (isSessionGone(error)) {
+        setAuthSessionCookie(false);
+      }
     } finally {
       setLoading(false);
     }
