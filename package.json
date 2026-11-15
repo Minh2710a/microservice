@@ -8,6 +8,13 @@
     "auth:start": "npm --prefix services/auth-service run start",
     "auth:init-db": "npm --prefix services/auth-service run init-db",
     "auth:create-admin": "npm --prefix services/auth-service run create-admin --",
+    "inventory:dev": "npm --prefix services/inventory-service run dev",
+    "inventory:start": "npm --prefix services/inventory-service run start",
+    "inventory:init-db": "npm --prefix services/inventory-service run init-db",
+    "inventory:sync-redis": "npm --prefix services/inventory-service run sync-redis",
+    "order:dev": "npm --prefix services/order-service run dev",
+    "order:start": "npm --prefix services/order-service run start",
+    "order:init-db": "npm --prefix services/order-service run init-db",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
     "frontend:start": "npm --prefix frontend run start"

@@ -63,72 +63,83 @@ export const refreshSession = () => {
 export const isSessionGone = (error) =>
   error?.response?.status === 401 || error?.response?.status === 404;
 
-const api = axios.create({
-  baseURL: AUTH_BASE_URL,
-  withCredentials: true, // Send httpOnly cookies (refreshToken) across origins
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+/**
+ * Axios client for one backend service. Every service (auth, inventory, order) shares the
+ * same access token and the same "401 -> refresh once -> retry" behaviour.
+ */
+export const createApiClient = (baseURL) => {
+  const client = axios.create({
+    baseURL,
+    withCredentials: true, // Send httpOnly cookies (refreshToken) across origins
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  });
 
-// Request Interceptor: Attach Bearer Access Token
-api.interceptors.request.use(
-  (config) => {
-    if (currentAccessToken && !config.headers.Authorization) {
-      config.headers.Authorization = `Bearer ${currentAccessToken}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+  // Request Interceptor: Attach Bearer Access Token
+  client.interceptors.request.use(
+    (config) => {
+      if (currentAccessToken && !config.headers.Authorization) {
+        config.headers.Authorization = `Bearer ${currentAccessToken}`;
+      }
+      return config;
+    },
+    (error) => Promise.reject(error)
+  );
 
-// Response Interceptor: Handle 401 and auto-call /api/auth/refresh
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
+  // Response Interceptor: Handle 401 and auto-call /api/auth/refresh
+  client.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+      const originalRequest = error.config;
 
-    // Skip refreshing if there's no response or it's not a 401
-    if (!error.response || error.response.status !== 401) {
-      return Promise.reject(error);
-    }
-
-    // Do not attempt refresh on auth endpoints to avoid infinite loops
-    const requestUrl = originalRequest.url || '';
-    if (
-      requestUrl.includes('/api/auth/signin') ||
-      requestUrl.includes('/api/auth/signup') ||
-      requestUrl.includes('/api/auth/refresh')
-    ) {
-      return Promise.reject(error);
-    }
-
-    // If request was already retried once, fail immediately
-    if (originalRequest._retry) {
-      return Promise.reject(error);
-    }
-    originalRequest._retry = true;
-
-    try {
-      const { accessToken } = await refreshSession();
-
-      // Retry original request with new token
-      originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-      return api(originalRequest);
-    } catch (refreshError) {
-      // Only end the session when the backend says it is gone (not on 503 / network errors)
-      if (isSessionGone(refreshError)) {
-        setAccessToken(null);
-
-        // Dispatch event so AuthContext or UI can react to session expiration
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('auth:session_expired'));
-        }
+      // Skip refreshing if there's no response or it's not a 401
+      if (!error.response || error.response.status !== 401) {
+        return Promise.reject(error);
       }
 
-      return Promise.reject(refreshError);
+      // Do not attempt refresh on auth endpoints to avoid infinite loops
+      const requestUrl = originalRequest.url || '';
+      if (
+        requestUrl.includes('/api/auth/signin') ||
+        requestUrl.includes('/api/auth/signup') ||
+        requestUrl.includes('/api/auth/refresh')
+      ) {
+        return Promise.reject(error);
+      }
+
+      // If request was already retried once, fail immediately
+      if (originalRequest._retry) {
+        return Promise.reject(error);
+      }
+      originalRequest._retry = true;
+
+      try {
+        const { accessToken } = await refreshSession();
+
+        // Retry original request with new token
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return client(originalRequest);
+      } catch (refreshError) {
+        // Only end the session when the backend says it is gone (not on 503 / network errors)
+        if (isSessionGone(refreshError)) {
+          setAccessToken(null);
+
+          // Dispatch event so AuthContext or UI can react to session expiration
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('auth:session_expired'));
+          }
+        }
+
+        return Promise.reject(refreshError);
+      }
     }
-  }
-);
+  );
+
+  return client;
+};
+
+// auth-service client (default export, used everywhere so far)
+const api = createApiClient(AUTH_BASE_URL);
 
 export default api;

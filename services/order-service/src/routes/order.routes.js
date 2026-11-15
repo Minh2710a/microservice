@@ -1,0 +1,46 @@
+import { Router } from 'express';
+import {
+  getConfig,
+  checkout,
+  getMyOrders,
+  getOrder,
+  payOrder,
+  cancelOrderHandler,
+  demoExpire,
+  vnpayReturn,
+  vnpayIpn,
+} from '../controllers/order.controller.js';
+import { verifyAccessToken } from '../middleware/auth.middleware.js';
+import { rateLimit, userIdKey } from '../middleware/rateLimit.middleware.js';
+
+const router = Router();
+
+// Spam protection for the order API (generous: the flash-sale simulator fires many at once)
+const checkoutLimiter = rateLimit({
+  name: 'checkout',
+  windowSeconds: 60,
+  max: Number(process.env.CHECKOUT_RATE_LIMIT_PER_MINUTE) || 120,
+  keyGenerator: userIdKey,
+  message: 'Too many order attempts. Please slow down and try again in a moment.',
+});
+const orderActionLimiter = rateLimit({
+  name: 'order-action',
+  windowSeconds: 60,
+  max: 60,
+  keyGenerator: userIdKey,
+});
+
+// Public
+router.get('/config', getConfig);
+router.get('/payments/vnpay/return', vnpayReturn);
+router.get('/payments/vnpay/ipn', vnpayIpn);
+
+// Authenticated customer
+router.post('/checkout', verifyAccessToken, checkoutLimiter, checkout);
+router.get('/my', verifyAccessToken, getMyOrders);
+router.get('/:orderId', verifyAccessToken, getOrder);
+router.post('/:orderId/pay', verifyAccessToken, orderActionLimiter, payOrder);
+router.post('/:orderId/cancel', verifyAccessToken, orderActionLimiter, cancelOrderHandler);
+router.post('/:orderId/demo/expire', verifyAccessToken, orderActionLimiter, demoExpire);
+
+export default router;
