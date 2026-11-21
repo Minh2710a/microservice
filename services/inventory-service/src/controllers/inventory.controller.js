@@ -1,4 +1,4 @@
-import { listSkus, getSku, resetFlashSale } from '../services/inventory.service.js';
+import { listSkus, getSku, resetFlashSale, listSellerItems, restockSku } from '../services/inventory.service.js';
 
 const serverError = (res, error, label) => {
   console.error(`[${label}]:`, error);
@@ -47,5 +47,38 @@ export const flashSaleReset = async (req, res) => {
     return res.status(200).json({ success: true, sku });
   } catch (error) {
     return serverError(res, error, 'FlashSaleReset Controller Error');
+  }
+};
+
+/** GET /api/inventory/seller/items?lowStockOnly=true   (seller: own SKUs, admin: all) */
+export const getSellerItems = async (req, res) => {
+  try {
+    const items = await listSellerItems({
+      userId: req.user.userId,
+      isAdmin: req.user.role === 'admin',
+      lowStockOnly: req.query.lowStockOnly === 'true',
+    });
+    return res.status(200).json({ success: true, items });
+  } catch (error) {
+    return serverError(res, error, 'GetSellerItems Controller Error');
+  }
+};
+
+/** POST /api/inventory/seller/skus/:skuId/restock   { quantity_add?, low_stock_threshold? } */
+export const restock = async (req, res) => {
+  try {
+    const result = await restockSku({
+      skuId: req.params.skuId,
+      userId: req.user.userId,
+      isAdmin: req.user.role === 'admin',
+      quantityAdd: req.body?.quantity_add ?? 0,
+      lowStockThreshold: req.body?.low_stock_threshold ?? null,
+    });
+    if (result.error) {
+      return res.status(result.error.status).json({ success: false, code: result.error.code, message: result.error.message });
+    }
+    return res.status(200).json({ success: true, sku: result.sku });
+  } catch (error) {
+    return serverError(res, error, 'Restock Controller Error');
   }
 };

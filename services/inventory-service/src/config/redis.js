@@ -129,4 +129,21 @@ redis.defineCommand('multiRelease', {
   `,
 });
 
+/**
+ * Restock: add units to the Redis mirror. If the key exists it is INCREMENTED (safe against
+ * concurrent reservations); if it was evicted it is re-seeded from the new NeonDB value.
+ *
+ *   KEYS[1] = inv:stock:<skuId>;  ARGV[1] = units added;  ARGV[2] = available stock in NeonDB after the restock
+ */
+redis.defineCommand('restockStock', {
+  numberOfKeys: 1,
+  lua: `
+    if redis.call('EXISTS', KEYS[1]) == 1 then
+      return redis.call('INCRBY', KEYS[1], tonumber(ARGV[1]))
+    end
+    redis.call('SET', KEYS[1], tonumber(ARGV[2]))
+    return tonumber(ARGV[2])
+  `,
+});
+
 export default { redis, testRedisConnection };

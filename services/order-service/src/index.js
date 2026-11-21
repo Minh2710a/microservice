@@ -7,6 +7,7 @@ import { testDbConnection } from './config/db.js';
 import { testRedisConnection } from './config/redis.js';
 import { startOrderSweeper } from './workers/order.sweeper.js';
 import { startOrderMessaging } from './messaging/order.messaging.js';
+import { startGrpcServer } from './grpc/server.js';
 import { availablePaymentMethods } from './services/payment/index.js';
 
 dotenv.config();
@@ -33,7 +34,7 @@ app.use(
       }
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
     // Let the browser read these (the UI shows replays and rate-limit hints)
     exposedHeaders: ['X-Idempotency-Replayed', 'Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'],
@@ -89,6 +90,12 @@ app.listen(PORT, async () => {
 
   await testDbConnection();
   await testRedisConnection();
+
+  try {
+    await startGrpcServer();
+  } catch (error) {
+    console.error('[order-service] Failed to start gRPC server:', error.message);
+  }
 
   await startOrderMessaging();
   startOrderSweeper();

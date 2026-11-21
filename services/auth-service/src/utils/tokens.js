@@ -17,6 +17,7 @@ export const signAccessToken = (user, sid) =>
     {
       userId: user.id,
       email: user.email,
+      name: user.full_name, // lets other services show a reviewer name without calling auth-service
       role: user.role,
       sid,
     },

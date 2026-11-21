@@ -7,6 +7,7 @@ import {
   commitReservation,
   releaseReservation,
   getSkuSnapshots,
+  getSpuSellers,
 } from '../services/inventory.service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -62,6 +63,7 @@ export const startGrpcServer = () =>
         })
       ),
       GetSkuSnapshots: handler(async (req) => ({ skus: await getSkuSnapshots(req.sku_ids) })),
+      GetSpuSellers: handler(async (req) => ({ sellers: await getSpuSellers(req.spu_id) })),
     });
 
     const port = process.env.GRPC_PORT || 50054;

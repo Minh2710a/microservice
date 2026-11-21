@@ -282,7 +282,7 @@ export default function CheckoutPage() {
                           <div key={sku.sku_id} className={styles.line}>
                             <div className={styles.lineMain}>
                               <div className={styles.title}>
-                                {sku.product_title}
+                                <Link href={`/products/${sku.spu_id}`}>{sku.product_title}</Link>
                                 {sku.is_flash_sale && <span className={`${styles.badge} ${styles.flash}`}>Flash sale</span>}
                               </div>
                               <div className={styles.meta}>

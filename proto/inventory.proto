@@ -11,6 +11,7 @@ service InventoryService {
   rpc CommitReservation (ReservationActionRequest) returns (ReservationActionResponse);
   rpc ReleaseReservation (ReleaseReservationRequest) returns (ReservationActionResponse);
   rpc GetSkuSnapshots (GetSkuSnapshotsRequest) returns (GetSkuSnapshotsResponse);
+  rpc GetSpuSellers (GetSpuSellersRequest) returns (GetSpuSellersResponse);
 }
 
 message OrderItemInput {
@@ -74,4 +75,18 @@ message GetSkuSnapshotsRequest {
 
 message GetSkuSnapshotsResponse {
   repeated SkuSnapshot skus = 1;
+}
+
+// Which sellers sell a product (used by review-service to badge "Seller" answers)
+message GetSpuSellersRequest {
+  string spu_id = 1;
+}
+
+message SellerInfo {
+  string seller_id = 1;
+  string seller_name = 2;
+}
+
+message GetSpuSellersResponse {
+  repeated SellerInfo sellers = 1;
 }

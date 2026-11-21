@@ -19,6 +19,9 @@ export default function PageShell({ active, breadcrumb, title, children }) {
           <nav aria-label="Main navigation">
             <Link href="/">Your account</Link>
             <Link href="/account">Settings</Link>
+            {(user?.role === 'seller' || user?.role === 'admin') && (
+              <Link href="/seller" aria-current={active === 'seller' ? 'page' : undefined}>Seller Central</Link>
+            )}
             <Link href="/orders" aria-current={active === 'orders' ? 'page' : undefined}>Orders</Link>
             <Link href="/checkout" aria-current={active === 'checkout' ? 'page' : undefined}>Checkout</Link>
           </nav>

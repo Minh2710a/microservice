@@ -1,0 +1,286 @@
+.stars {
+  position: relative;
+  display: inline-block;
+  line-height: 1;
+  letter-spacing: 1px;
+  font-size: 16px;
+}
+
+.starsBack {
+  color: #d5d9d9;
+}
+
+.starsFront {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: #f0a30a;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 28px;
+  align-items: center;
+  padding: 10px 0 18px;
+}
+
+.avg {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ratingRow {
+  display: grid;
+  grid-template-columns: 38px 1fr 46px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  padding: 3px 0;
+  background: none;
+  border: 0;
+  width: 100%;
+  text-align: left;
+}
+
+.ratingRowActive {
+  font-weight: 700;
+}
+
+.track {
+  height: 12px;
+  background: #eceee9;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: #f0a30a;
+}
+
+.toolbar {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid #eceee9;
+  padding-top: 14px;
+  font-size: 12px;
+}
+
+.toolbar select {
+  border: 1px solid #c6cccd;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.review {
+  border-bottom: 1px solid #eceee9;
+  padding: 18px 0;
+}
+
+.review:last-child {
+  border-bottom: 0;
+}
+
+.reviewHead {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.reviewTitle {
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.reviewBody {
+  font-size: 13px;
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.photos {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.photo {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #e1e3df;
+}
+
+.reviewActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.reply {
+  margin-top: 12px;
+  background: #f7f7f3;
+  border-left: 3px solid #d68d15;
+  border-radius: 4px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.replyForm {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.replyForm input,
+.askForm input {
+  flex: 1;
+  border: 1px solid #c6cccd;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 18px;
+  background: #fbfbf8;
+  border: 1px solid #e1e3df;
+  border-radius: 10px;
+}
+
+.form label {
+  font-size: 12px;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.form input[type='text'],
+.form textarea {
+  width: 100%;
+  border: 1px solid #c6cccd;
+  border-radius: 6px;
+  padding: 9px 11px;
+  font-size: 13px;
+  background: #fff;
+}
+
+.form textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.starPicker button {
+  background: none;
+  border: 0;
+  font-size: 28px;
+  line-height: 1;
+  padding: 0 2px;
+  color: #d5d9d9;
+}
+
+.starPicker button.on {
+  color: #f0a30a;
+}
+
+.fieldError {
+  color: #c40000;
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+.thumbRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.thumb {
+  position: relative;
+}
+
+.thumb button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 0;
+  background: #17202a;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.question {
+  border-bottom: 1px solid #eceee9;
+  padding: 16px 0;
+}
+
+.question:last-child {
+  border-bottom: 0;
+}
+
+.qText {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.answer {
+  margin: 8px 0 0 16px;
+  padding-left: 12px;
+  border-left: 2px solid #e1e3df;
+  font-size: 13px;
+}
+
+.askForm {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.hero {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.variant {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f4f5f1;
+  font-size: 13px;
+}
+
+.variant:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 700px) {
+  .summary {
+    grid-template-columns: 1fr;
+  }
+}

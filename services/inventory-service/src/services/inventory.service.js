@@ -536,3 +536,96 @@ export const resetFlashSale = async (skuId, stock) => {
   }
   return publicSku(updated.rows[0]);
 };
+
+/* ------------------------------------------------------------------ */
+/* Seller Central                                                      */
+/* ------------------------------------------------------------------ */
+
+const MAX_RESTOCK = 10000;
+
+const sellerItem = (row) => ({
+  ...publicSku(row),
+  reserved_stock: Number(row.reserved_stock),
+  low_stock_threshold: Number(row.low_stock_threshold),
+  low_stock: Number(row.available_stock) <= Number(row.low_stock_threshold),
+});
+
+/** A seller's own SKUs (admins see everything). Low-stock items first. */
+export const listSellerItems = async ({ userId, isAdmin, lowStockOnly = false }) => {
+  const conditions = [];
+  const params = [];
+  if (!isAdmin) {
+    params.push(userId);
+    conditions.push(`seller_id = $${params.length}`);
+  }
+  if (lowStockOnly) conditions.push('available_stock <= low_stock_threshold');
+
+  const result = await query(
+    `SELECT ${SNAPSHOT_COLUMNS} FROM inventory
+     ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
+     ORDER BY (available_stock <= low_stock_threshold) DESC, available_stock ASC, product_title`,
+    params
+  );
+  return result.rows.map(sellerItem);
+};
+
+/**
+ * Add units to a SKU and/or change its low-stock threshold (DB first, then the Redis mirror).
+ * @returns {Promise<{error?: {status:number, code:string, message:string}, sku?: object}>}
+ */
+export const restockSku = async ({ skuId, userId, isAdmin, quantityAdd = 0, lowStockThreshold = null }) => {
+  const add = Number(quantityAdd);
+  const threshold = lowStockThreshold === null || lowStockThreshold === undefined ? null : Number(lowStockThreshold);
+
+  if (!Number.isInteger(add) || add < 0 || add > MAX_RESTOCK) {
+    return { error: { status: 400, code: 'INVALID_QUANTITY', message: `quantity_add must be a whole number between 0 and ${MAX_RESTOCK}.` } };
+  }
+  if (threshold !== null && (!Number.isInteger(threshold) || threshold < 0 || threshold > 100000)) {
+    return { error: { status: 400, code: 'INVALID_THRESHOLD', message: 'low_stock_threshold must be a whole number of 0 or more.' } };
+  }
+  if (add === 0 && threshold === null) {
+    return { error: { status: 400, code: 'NOTHING_TO_UPDATE', message: 'Send quantity_add and/or low_stock_threshold.' } };
+  }
+
+  const outcome = await withTransaction(async (client) => {
+    const found = await client.query('SELECT seller_id FROM inventory WHERE sku_id = $1 FOR UPDATE', [skuId]);
+    // Another seller's SKU looks exactly like a missing one
+    if (found.rowCount === 0 || (!isAdmin && found.rows[0].seller_id !== userId)) return null;
+
+    const updated = await client.query(
+      `UPDATE inventory
+       SET available_stock = available_stock + $2,
+           low_stock_threshold = COALESCE($3, low_stock_threshold),
+           version = version + 1, updated_at = NOW()
+       WHERE sku_id = $1
+       RETURNING ${SNAPSHOT_COLUMNS}`,
+      [skuId, add, threshold]
+    );
+    await writeLedger(client, {
+      skuId,
+      orderId: null,
+      type: add > 0 ? 'RESTOCK' : 'ADJUST',
+      delta: add,
+      after: updated.rows[0],
+    });
+    return updated.rows[0];
+  });
+
+  if (!outcome) return { error: { status: 404, code: 'SKU_NOT_FOUND', message: 'SKU not found.' } };
+
+  if (add > 0) {
+    try {
+      await redis.restockStock(1, stockKey(skuId), String(add), String(outcome.available_stock));
+    } catch (error) {
+      console.warn(`[Inventory] Could not update Redis stock for ${skuId}: ${error.message}`);
+    }
+  }
+  return { sku: sellerItem(outcome) };
+};
+
+/** Sellers that sell a product (spu). */
+export const getSpuSellers = async (spuId) => {
+  if (!spuId) return [];
+  const result = await query('SELECT DISTINCT seller_id, seller_name FROM inventory WHERE spu_id = $1', [spuId]);
+  return result.rows.map((r) => ({ seller_id: r.seller_id, seller_name: r.seller_name }));
+};

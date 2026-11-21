@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { formatVnd } from '@/lib/format';
 import { StatusBadge, SubOrderStepper } from './orderUi';
 import styles from './orders.module.css';
@@ -64,7 +65,14 @@ export default function OrderView({ order }) {
           {sub.items.map((item) => (
             <div key={item.id} className={styles.line}>
               <div className={styles.lineMain}>
-                <div className={styles.title}>{item.product_title}</div>
+                <div className={styles.title}>
+                  <Link href={`/products/${item.spu_id}`}>{item.product_title}</Link>
+                  {sub.status === 'DELIVERED' && (
+                    <Link className={`${styles.badge} ${styles.green}`} href={`/products/${item.spu_id}#reviews`}>
+                      Write a review
+                    </Link>
+                  )}
+                </div>
                 <div className={styles.meta}>
                   {item.variant_label ? `${item.variant_label} · ` : ''}
                   {formatVnd(item.unit_price)} × {item.quantity}

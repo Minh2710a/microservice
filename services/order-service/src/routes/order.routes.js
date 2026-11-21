@@ -11,6 +11,8 @@ import {
   vnpayIpn,
 } from '../controllers/order.controller.js';
 import { verifyAccessToken } from '../middleware/auth.middleware.js';
+import { requireRole } from '../middleware/rbac.middleware.js';
+import { getDashboard, listSubOrders, updateSubOrderStatus } from '../controllers/sellerOrder.controller.js';
 import { rateLimit, userIdKey } from '../middleware/rateLimit.middleware.js';
 
 const router = Router();
@@ -42,5 +44,16 @@ router.get('/:orderId', verifyAccessToken, getOrder);
 router.post('/:orderId/pay', verifyAccessToken, orderActionLimiter, payOrder);
 router.post('/:orderId/cancel', verifyAccessToken, orderActionLimiter, cancelOrderHandler);
 router.post('/:orderId/demo/expire', verifyAccessToken, orderActionLimiter, demoExpire);
+
+// Seller Central (fulfilment state machine + dashboard). Declared before '/:orderId' on purpose.
+router.get('/seller/dashboard', verifyAccessToken, requireRole('seller', 'admin'), getDashboard);
+router.get('/seller/sub-orders', verifyAccessToken, requireRole('seller', 'admin'), listSubOrders);
+router.patch(
+  '/seller/sub-orders/:subOrderId/status',
+  verifyAccessToken,
+  requireRole('seller', 'admin'),
+  orderActionLimiter,
+  updateSubOrderStatus
+);
 
 export default router;
