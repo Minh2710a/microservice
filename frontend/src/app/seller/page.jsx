@@ -22,6 +22,7 @@ export default function SellerCentralPage() {
 
   const [dashboard, setDashboard] = useState(null);
   const [stockItems, setStockItems] = useState([]);
+  const [stockRefresh, setStockRefresh] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -93,8 +94,8 @@ export default function SellerCentralPage() {
           </section>
 
           <div className={styles.twoCols}>
-            <PackagesPanel onChanged={loadDashboard} />
-            <StockPanel onItems={setStockItems} />
+            <PackagesPanel onChanged={() => { loadDashboard(); setStockRefresh((n) => n + 1); }} />
+            <StockPanel onItems={setStockItems} refreshSignal={stockRefresh} />
           </div>
         </div>
       )}

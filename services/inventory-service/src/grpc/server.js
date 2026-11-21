@@ -6,6 +6,7 @@ import {
   reserveStock,
   commitReservation,
   releaseReservation,
+  returnStock,
   getSkuSnapshots,
   getSpuSellers,
 } from '../services/inventory.service.js';
@@ -60,6 +61,14 @@ export const startGrpcServer = () =>
           orderId: req.order_id,
           reason: req.reason,
           expired: req.expired,
+        })
+      ),
+      ReturnStock: handler((req) =>
+        returnStock({
+          subOrderId: req.sub_order_id,
+          orderId: req.order_id,
+          items: req.items,
+          reason: req.reason,
         })
       ),
       GetSkuSnapshots: handler(async (req) => ({ skus: await getSkuSnapshots(req.sku_ids) })),

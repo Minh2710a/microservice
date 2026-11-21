@@ -9,7 +9,7 @@ import {
   getUploadUrl,
   getUploadConfig,
 } from '../controllers/review.controller.js';
-import { listQuestions, askQuestion, answerQuestion } from '../controllers/qa.controller.js';
+import { listQuestions, askQuestion, answerQuestion, toggleQuestionUpvote } from '../controllers/qa.controller.js';
 import { verifyAccessToken, optionalAuth, requireRole } from '../middleware/auth.middleware.js';
 import { rateLimit, userIdKey } from '../middleware/rateLimit.middleware.js';
 
@@ -35,8 +35,9 @@ router.post('/:reviewId/reply', verifyAccessToken, requireRole('seller', 'admin'
 router.delete('/:reviewId', verifyAccessToken, writeLimiter, deleteReview);
 
 // Customer Q&A
-router.get('/products/:spuId/questions', listQuestions);
+router.get('/products/:spuId/questions', optionalAuth, listQuestions);
 router.post('/products/:spuId/questions', verifyAccessToken, writeLimiter, askQuestion);
+router.post('/questions/:questionId/upvote', verifyAccessToken, voteLimiter, toggleQuestionUpvote);
 router.post('/questions/:questionId/answers', verifyAccessToken, writeLimiter, answerQuestion);
 
 export default router;

@@ -48,6 +48,7 @@ export const testRedisConnection = async () => {
  *   review:stats:<spuId>          STRING JSON  cached rating stats (10 min, deleted on every change)
  */
 export const helpfulKey = (reviewId) => `review:helpful:${reviewId}`;
+export const questionUpvoteKey = (questionId) => `qa:upvote:${questionId}`;
 export const viewsKey = (spuId) => `review:views:hll:${spuId}`;
 export const statsKey = (spuId) => `review:stats:${spuId}`;
 

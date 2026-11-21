@@ -629,3 +629,80 @@ export const getSpuSellers = async (spuId) => {
   const result = await query('SELECT DISTINCT seller_id, seller_name FROM inventory WHERE spu_id = $1', [spuId]);
   return result.rows.map((r) => ({ seller_id: r.seller_id, seller_name: r.seller_name }));
 };
+
+/**
+ * Return already-committed stock when a seller cancels a CONFIRMED sub-order.
+ * Idempotent per `subOrderId` (checked inside the same transaction after locking the SKUs).
+ */
+export const returnStock = async ({ subOrderId, orderId, items, reason }) => {
+  const normalized = normalizeItems(items);
+  if (!subOrderId || !orderId || !normalized) {
+    return { success: false, changed: false, error_code: 'INVALID_ITEMS', message: 'sub_order_id, order_id and items are required.' };
+  }
+
+  const marker = `CANCEL_SUB_ORDER:${subOrderId}`;
+  const skuIds = normalized.map((i) => i.sku_id);
+
+  try {
+    const outcome = await withTransaction(async (client) => {
+      // Lock SKUs in sku_id order first so concurrent retries for the same sub-order serialize
+      const locked = await client.query(
+        'SELECT sku_id FROM inventory WHERE sku_id = ANY($1::varchar[]) ORDER BY sku_id FOR UPDATE',
+        [skuIds]
+      );
+      if (locked.rowCount !== skuIds.length) {
+        return { notFound: true };
+      }
+
+      const already = await client.query(
+        `SELECT 1 FROM inventory_ledger WHERE order_id = $1 AND note = $2 LIMIT 1`,
+        [orderId, marker]
+      );
+      if (already.rowCount > 0) return { changed: false, returned: [] };
+
+      const returned = [];
+      for (const item of normalized) {
+        const updated = await client.query(
+          `UPDATE inventory
+           SET available_stock = available_stock + $1, version = version + 1, updated_at = NOW()
+           WHERE sku_id = $2
+           RETURNING available_stock, reserved_stock`,
+          [item.quantity, item.sku_id]
+        );
+        await client.query(
+          `INSERT INTO inventory_ledger
+             (sku_id, order_id, change_type, quantity_delta, available_after, reserved_after, note)
+           VALUES ($1, $2, 'RESTOCK', $3, $4, $5, $6)`,
+          [item.sku_id, orderId, item.quantity, updated.rows[0].available_stock, updated.rows[0].reserved_stock, marker]
+        );
+        returned.push({ skuId: item.sku_id, quantity: item.quantity, availableAfter: Number(updated.rows[0].available_stock) });
+      }
+      return { changed: true, returned };
+    });
+
+    if (outcome.notFound) {
+      return { success: false, changed: false, error_code: 'SKU_NOT_FOUND', message: 'One or more SKUs were not found.' };
+    }
+
+    if (outcome.changed) {
+      for (const r of outcome.returned) {
+        try {
+          await redis.restockStock(1, stockKey(r.skuId), String(r.quantity), String(r.availableAfter));
+        } catch (error) {
+          console.warn(`[Inventory] Could not mirror returned stock to Redis for ${r.skuId}: ${error.message}`);
+        }
+      }
+      console.log(`[Inventory] Returned stock for cancelled sub-order ${subOrderId} (${reason || 'seller cancelled'}).`);
+    }
+
+    return {
+      success: true,
+      changed: outcome.changed,
+      error_code: '',
+      message: outcome.changed ? 'Stock returned.' : 'Stock was already returned.',
+    };
+  } catch (error) {
+    console.error('[Inventory] returnStock failed:', error.message);
+    return { success: false, changed: false, error_code: 'INTERNAL', message: 'Could not return stock.' };
+  }
+};

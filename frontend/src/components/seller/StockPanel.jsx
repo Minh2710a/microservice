@@ -7,7 +7,7 @@ import orderStyles from '@/components/orders/orders.module.css';
 import styles from './seller.module.css';
 
 /** Stock of the seller's SKUs with low-stock alerts and a restock action. */
-export default function StockPanel({ onItems }) {
+export default function StockPanel({ onItems, refreshSignal = 0 }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [lowOnly, setLowOnly] = useState(false);
@@ -31,7 +31,7 @@ export default function StockPanel({ onItems }) {
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshSignal]);
 
   const restock = async (item) => {
     const quantity = Number(drafts[item.sku_id] ?? 10);

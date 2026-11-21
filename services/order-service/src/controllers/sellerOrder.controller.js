@@ -1,7 +1,10 @@
 import { query, withTransaction } from '../config/db.js';
+import { inventory, InventoryUnavailableError } from '../config/inventoryClient.js';
 import { publish } from '../config/rabbitmq.js';
+import { refundPayment } from '../services/payment/index.js';
 import {
   PAID_SUB_STATUSES,
+  SELLER_VISIBLE_STATUSES,
   nextSellerStatuses,
   validateTransition,
   deriveParentStatus,
@@ -9,11 +12,19 @@ import {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SUB_ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PACKING', 'SHIPPING', 'DELIVERED', 'CANCELLED', 'PAYMENT_FAILED', 'EXPIRED'];
-const TIMESTAMP_COLUMN = { PACKING: 'packing_at', SHIPPING: 'shipping_at', DELIVERED: 'delivered_at' };
+const TIMESTAMP_COLUMN = { PACKING: 'packing_at', SHIPPING: 'shipping_at', DELIVERED: 'delivered_at', CANCELLED: 'cancelled_at' };
 
 const money = (v) => Number(v) || 0;
 const isAdmin = (req) => req.user.role === 'admin';
 const serverError = (res, error, label) => {
+  if (error instanceof InventoryUnavailableError) {
+    console.error(`[${label}] ${error.message}`);
+    return res.status(503).json({
+      success: false,
+      code: 'INVENTORY_UNAVAILABLE',
+      message: 'Inventory service is temporarily unavailable. Stock could not be returned, please retry.',
+    });
+  }
   console.error(`[${label}]:`, error);
   return res.status(500).json({ success: false, message: 'Server error while handling seller orders.' });
 };
@@ -88,6 +99,7 @@ export const getDashboard = async (req, res) => {
           to_process: (byStatus.CONFIRMED || 0) + (byStatus.PACKING || 0),
           in_transit: byStatus.SHIPPING || 0,
           delivered: byStatus.DELIVERED || 0,
+          cancelled: byStatus.CANCELLED || 0,
         },
         status_counts: byStatus,
         daily: daily.rows.map((r) => ({
@@ -114,17 +126,18 @@ export const listSubOrders = async (req, res) => {
     const status = SUB_ORDER_STATUSES.includes(req.query.status) ? req.query.status : null;
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 30, 1), 100);
 
-    // Only packages that were actually paid are the seller's business
+    // Show paid packages plus seller-cancelled packages (hide unpaid/expired checkout drafts)
     const rows = await query(
       `SELECT s.*, o.order_code, o.shipping_address, o.payment_method
        FROM sub_orders s JOIN orders o ON o.id = s.parent_order_id
        WHERE ($1::uuid IS NULL OR s.seller_id = $1)
          AND s.status = ANY($2::varchar[])
          AND ($3::varchar IS NULL OR s.status = $3)
-       ORDER BY CASE s.status WHEN 'CONFIRMED' THEN 0 WHEN 'PACKING' THEN 1 WHEN 'SHIPPING' THEN 2 ELSE 3 END,
+         AND (s.status <> 'CANCELLED' OR s.confirmed_at IS NOT NULL)
+       ORDER BY CASE s.status WHEN 'CONFIRMED' THEN 0 WHEN 'PACKING' THEN 1 WHEN 'SHIPPING' THEN 2 WHEN 'DELIVERED' THEN 3 ELSE 4 END,
                 s.created_at DESC
        LIMIT $4`,
-      [sellerId, PAID_SUB_STATUSES, status, limit]
+      [sellerId, SELLER_VISIBLE_STATUSES, status, limit]
     );
 
     const ids = rows.rows.map((r) => r.id);
@@ -162,6 +175,7 @@ export const listSubOrders = async (req, res) => {
         shipping_address: s.shipping_address,
         confirmed_at: s.confirmed_at,
         delivered_at: s.delivered_at,
+        cancelled_at: s.cancelled_at,
         created_at: s.created_at,
         items: itemsBySub.get(s.id) || [],
       })),
@@ -175,6 +189,7 @@ export const listSubOrders = async (req, res) => {
  * PATCH /api/orders/seller/sub-orders/:subOrderId/status
  *   { to_status, tracking_number?, carrier?, note? }
  * Enforced by the state machine; the row is locked so two clicks cannot both succeed.
+ * Cancelling a CONFIRMED package returns its stock (gRPC ReturnStock) and issues a refund.
  */
 export const updateSubOrderStatus = async (req, res) => {
   const { subOrderId } = req.params;
@@ -204,6 +219,7 @@ export const updateSubOrderStatus = async (req, res) => {
       const check = validateTransition(sub.status, toStatus, {
         trackingNumber: req.body?.tracking_number,
         carrier: req.body?.carrier,
+        note,
       });
       if (!check.ok) {
         return {
@@ -212,20 +228,75 @@ export const updateSubOrderStatus = async (req, res) => {
         };
       }
 
+      const itemsRes = await client.query(
+        'SELECT spu_id, sku_id, variant_label, quantity FROM order_items WHERE sub_order_id = $1 ORDER BY sku_id',
+        [subOrderId]
+      );
+      const subItems = itemsRes.rows;
+
+      let refund = null;
+      let historyNote = check.note || note;
+
+      if (toStatus === 'CANCELLED') {
+        // 1. Return committed stock back to inventory-service (idempotent per sub_order_id)
+        const returned = await inventory.returnStock({
+          subOrderId,
+          orderId: sub.parent_order_id,
+          items: subItems.map((i) => ({ sku_id: i.sku_id, quantity: i.quantity })),
+          reason: check.note,
+        });
+        if (!returned.success) {
+          return {
+            status: 409,
+            body: { success: false, code: returned.error_code || 'RETURN_STOCK_FAILED', message: returned.message },
+          };
+        }
+
+        // 2. Issue refund for this package's total (merchandise + its shipping fee)
+        const parentRes = await client.query('SELECT payment_method, payment_session_id FROM orders WHERE id = $1', [
+          sub.parent_order_id,
+        ]);
+        const parent = parentRes.rows[0];
+        refund = await refundPayment({
+          method: parent.payment_method,
+          sessionId: parent.payment_session_id,
+          amount: money(sub.total_amount),
+          reason: check.note,
+        });
+
+        historyNote = `${check.note} · Refund ${refund.status}${refund.refundId ? ` (${refund.refundId})` : ''}`;
+
+        await client.query(
+          `INSERT INTO order_saga_logs (order_id, step_name, status, payload)
+           VALUES ($1, 'SELLER_CANCEL_SUB_ORDER', 'COMPENSATED', $2)`,
+          [
+            sub.parent_order_id,
+            JSON.stringify({
+              sub_order_id: subOrderId,
+              sub_order_code: sub.sub_order_code,
+              reason: check.note,
+              stock_returned: returned.changed,
+              refund,
+            }),
+          ]
+        );
+      }
+
       const column = TIMESTAMP_COLUMN[toStatus];
-      await client.query(
+      const updatedSub = await client.query(
         `UPDATE sub_orders
          SET status = $2, ${column} = NOW(),
              tracking_number = COALESCE($3, tracking_number), carrier = COALESCE($4, carrier),
              updated_at = NOW()
-         WHERE id = $1`,
+         WHERE id = $1
+         RETURNING delivered_at`,
         [subOrderId, toStatus, check.tracking_number || null, check.carrier || null]
       );
       await client.query(
         `INSERT INTO sub_order_status_history
            (sub_order_id, from_status, to_status, actor_id, actor_role, tracking_number, carrier, note)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [subOrderId, sub.status, toStatus, req.user.userId, req.user.role, check.tracking_number || null, check.carrier || null, note]
+        [subOrderId, sub.status, toStatus, req.user.userId, req.user.role, check.tracking_number || null, check.carrier || null, historyNote]
       );
 
       // Keep the parent order in step with its packages
@@ -235,25 +306,51 @@ export const updateSubOrderStatus = async (req, res) => {
       );
       const parentStatus = deriveParentStatus(siblings.rows.map((r) => r.status));
       if (parentStatus) {
-        await client.query('UPDATE orders SET status = $2, updated_at = NOW() WHERE id = $1', [sub.parent_order_id, parentStatus]);
+        const cancelExtra = parentStatus === 'CANCELLED' ? ', cancelled_at = NOW(), cancel_reason = COALESCE(cancel_reason, $3)' : '';
+        await client.query(
+          `UPDATE orders SET status = $2, updated_at = NOW()${cancelExtra} WHERE id = $1`,
+          parentStatus === 'CANCELLED' ? [sub.parent_order_id, parentStatus, check.note] : [sub.parent_order_id, parentStatus]
+        );
       }
 
       return {
         status: 200,
-        body: { success: true, sub_order: { id: subOrderId, status: toStatus, next_statuses: nextSellerStatuses(toStatus) } },
+        body: {
+          success: true,
+          sub_order: { id: subOrderId, status: toStatus, next_statuses: nextSellerStatuses(toStatus) },
+          ...(refund ? { refund } : {}),
+        },
         sub,
+        items: subItems,
+        deliveredAt: updatedSub.rows[0]?.delivered_at ? new Date(updatedSub.rows[0].delivered_at).toISOString() : new Date().toISOString(),
+        refund,
         changed: true,
-        parentStatus,
       };
     });
 
     if (outcome.changed && toStatus === 'DELIVERED') {
-      // Reviews are unlocked by this fact (review-service also asks over gRPC, so a lost event is harmless)
+      // Push delivered items to RabbitMQ so review-service populates its local `verified_purchases` replica
       publish('x.domain.events', 'order.delivered', {
         subOrderId,
         orderId: outcome.sub.parent_order_id,
         userId: outcome.sub.user_id,
         sellerId: outcome.sub.seller_id,
+        deliveredAt: outcome.deliveredAt,
+        items: outcome.items.map((i) => ({
+          spu_id: i.spu_id,
+          sku_id: i.sku_id,
+          variant_label: i.variant_label || '',
+        })),
+      });
+    }
+
+    if (outcome.changed && toStatus === 'CANCELLED') {
+      publish('x.domain.events', 'order.sub_order.cancelled', {
+        subOrderId,
+        orderId: outcome.sub.parent_order_id,
+        userId: outcome.sub.user_id,
+        sellerId: outcome.sub.seller_id,
+        refund: outcome.refund,
       });
     }
 

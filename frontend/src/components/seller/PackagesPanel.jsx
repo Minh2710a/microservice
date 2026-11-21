@@ -13,16 +13,23 @@ const TABS = [
   ['PACKING', 'Packing'],
   ['SHIPPING', 'Shipping'],
   ['DELIVERED', 'Delivered'],
+  ['CANCELLED', 'Cancelled'],
 ];
 const CARRIERS = ['GHN', 'GHTK', 'ViettelPost', 'J&T Express', 'Other'];
-const ACTION_LABEL = { PACKING: 'Start packing', SHIPPING: 'Hand over to carrier', DELIVERED: 'Mark as delivered' };
+const ACTION_LABEL = {
+  PACKING: 'Start packing',
+  SHIPPING: 'Hand over to carrier',
+  DELIVERED: 'Mark as delivered',
+  CANCELLED: 'Cancel & refund',
+};
 
-/** Fulfilment queue: every button is the single next step the state machine allows. */
+/** Fulfilment queue: every button is an allowed transition of the strict state machine. */
 export default function PackagesPanel({ onChanged }) {
   const [status, setStatus] = useState('');
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState({});
+  const [cancellingId, setCancellingId] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,24 +50,39 @@ export default function PackagesPanel({ onChanged }) {
     load();
   }, [load]);
 
-  const draftOf = (id) => drafts[id] || { carrier: CARRIERS[0], tracking: '' };
+  const draftOf = (id) => drafts[id] || { carrier: CARRIERS[0], tracking: '', cancelReason: '' };
   const setDraft = (id, patch) => setDrafts((d) => ({ ...d, [id]: { ...draftOf(id), ...patch } }));
 
   const move = async (pkg, toStatus) => {
     const draft = draftOf(pkg.id);
+    if (toStatus === 'CANCELLED') {
+      if (draft.cancelReason.trim().length < 3) {
+        return setError('Enter a cancellation reason (at least 3 characters).');
+      }
+      if (!window.confirm(`Cancel ${pkg.sub_order_code}, return its stock and refund ${formatVnd(pkg.total_amount)}?`)) {
+        return undefined;
+      }
+    }
+
     setBusy(`${pkg.id}:${toStatus}`);
     setError('');
     setNotice('');
     try {
-      await orderApi.patch(`/api/orders/seller/sub-orders/${pkg.id}/status`, {
+      const { data } = await orderApi.patch(`/api/orders/seller/sub-orders/${pkg.id}/status`, {
         to_status: toStatus,
         ...(toStatus === 'SHIPPING' ? { tracking_number: draft.tracking, carrier: draft.carrier } : {}),
+        ...(toStatus === 'CANCELLED' ? { note: draft.cancelReason } : {}),
       });
-      setNotice(`${pkg.sub_order_code} → ${toStatus}`);
+      setCancellingId('');
+      setNotice(
+        toStatus === 'CANCELLED' && data.refund
+          ? `${pkg.sub_order_code} cancelled · stock returned · ${data.refund.message}`
+          : `${pkg.sub_order_code} → ${toStatus}`
+      );
       await load();
       onChanged?.();
     } catch (err) {
-      // The state machine's answer is the lesson (e.g. "A CONFIRMED package can only move to PACKING")
+      // The state machine's answer is the lesson (e.g. "A CONFIRMED package can only move to PACKING or CANCELLED")
       setError(getErrorMessage(err));
     } finally {
       setBusy('');
@@ -72,7 +94,7 @@ export default function PackagesPanel({ onChanged }) {
       <div className={orderStyles.cardHeader}>
         <div>
           <h2 id="packages-heading">Orders to fulfil</h2>
-          <p className={orderStyles.hint}>Confirmed → Packing → Shipping → Delivered. Steps cannot be skipped or undone.</p>
+          <p className={orderStyles.hint}>Confirmed → Packing → Shipping → Delivered (or Cancel &amp; refund while Confirmed). Steps cannot be skipped or undone.</p>
         </div>
       </div>
 
@@ -101,6 +123,10 @@ export default function PackagesPanel({ onChanged }) {
       ) : (
         packages.map((pkg) => {
           const draft = draftOf(pkg.id);
+          const forwardStatuses = pkg.next_statuses.filter((s) => s !== 'CANCELLED');
+          const canCancel = pkg.next_statuses.includes('CANCELLED');
+          const showingCancel = cancellingId === pkg.id;
+
           return (
             <div key={pkg.id} className={styles.pkg}>
               <div className={styles.pkgHead}>
@@ -131,7 +157,7 @@ export default function PackagesPanel({ onChanged }) {
 
               {pkg.next_statuses.length > 0 && (
                 <div className={styles.actions}>
-                  {pkg.next_statuses.map((next) => (
+                  {forwardStatuses.map((next) => (
                     <span key={next} className={styles.actions} style={{ marginTop: 0 }}>
                       {next === 'SHIPPING' && (
                         <>
@@ -157,11 +183,48 @@ export default function PackagesPanel({ onChanged }) {
                       </button>
                     </span>
                   ))}
+
+                  {canCancel && !showingCancel && (
+                    <button
+                      type="button"
+                      className={`${orderStyles.btn} ${orderStyles.btnDanger}`}
+                      disabled={Boolean(busy)}
+                      onClick={() => setCancellingId(pkg.id)}
+                    >
+                      {ACTION_LABEL.CANCELLED}
+                    </button>
+                  )}
+
                   {pkg.status !== 'SHIPPING' && (
                     <button type="button" className={orderStyles.btn} disabled={Boolean(busy)} onClick={() => move(pkg, 'DELIVERED')} title="Demo: the server refuses to skip steps">
                       Try skipping to Delivered
                     </button>
                   )}
+                </div>
+              )}
+
+              {showingCancel && (
+                <div className={styles.actions}>
+                  <input
+                    type="text"
+                    placeholder="Reason for cancellation (required)"
+                    value={draft.cancelReason}
+                    maxLength={500}
+                    onChange={(e) => setDraft(pkg.id, { cancelReason: e.target.value })}
+                    aria-label="Cancellation reason"
+                    style={{ flex: 1, minWidth: 200 }}
+                  />
+                  <button
+                    type="button"
+                    className={`${orderStyles.btn} ${orderStyles.btnDanger}`}
+                    disabled={Boolean(busy)}
+                    onClick={() => move(pkg, 'CANCELLED')}
+                  >
+                    {busy === `${pkg.id}:CANCELLED` ? 'Cancelling…' : 'Confirm cancel & refund'}
+                  </button>
+                  <button type="button" className={orderStyles.btn} disabled={Boolean(busy)} onClick={() => setCancellingId('')}>
+                    Keep order
+                  </button>
                 </div>
               )}
             </div>

@@ -97,3 +97,46 @@ export const interpretStripeEvent = (event) => {
       return null;
   }
 };
+
+/**
+ * Refund a paid Stripe Checkout Session (full or partial, for a cancelled sub-order).
+ * Looks up the session's payment_intent first, then issues a Stripe Refund for `amount` (VND).
+ */
+export const refundStripeSession = async ({ sessionId, amount, reason }) => {
+  if (!stripeEnabled() || !sessionId) {
+    return { status: 'REFUND_PENDING', refundId: null, message: 'Stripe secret key or session id missing; refund queued.' };
+  }
+
+  const sessionRes = await fetch(`${STRIPE_API}/${encodeURIComponent(sessionId)}`, {
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` },
+  });
+  const sessionData = await sessionRes.json();
+  const paymentIntent = sessionData?.payment_intent;
+  if (!sessionRes.ok || !paymentIntent) {
+    return { status: 'REFUND_PENDING', refundId: null, message: 'Could not locate Stripe payment_intent; refund queued.' };
+  }
+
+  const params = new URLSearchParams();
+  params.set('payment_intent', String(paymentIntent));
+  params.set('amount', String(Math.round(amount)));
+  params.set('reason', 'requested_by_customer');
+  if (reason) params.set('metadata[cancel_reason]', String(reason).slice(0, 200));
+
+  const refundRes = await fetch('https://api.stripe.com/v1/refunds', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params,
+  });
+  const refundData = await refundRes.json();
+  if (!refundRes.ok) {
+    return {
+      status: 'REFUND_PENDING',
+      refundId: null,
+      message: `Stripe refund failed (${refundData?.error?.message || refundRes.status}); queued for manual review.`,
+    };
+  }
+  return { status: 'REFUNDED', refundId: refundData.id, message: `Stripe refund ${refundData.id} issued.` };
+};

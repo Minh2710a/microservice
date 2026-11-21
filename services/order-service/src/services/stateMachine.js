@@ -2,12 +2,13 @@
  * Strict fulfilment state machine for a seller's package (sub-order).
  *
  *   CONFIRMED -> PACKING -> SHIPPING -> DELIVERED
+ *       \-> CANCELLED (triggers stock return + refund)
  *
- * No skipping ahead, no going back. PENDING / CANCELLED / PAYMENT_FAILED / EXPIRED are driven by
- * the payment saga (never by the seller); DELIVERED is final.
+ * No skipping ahead, no going back. PENDING / PAYMENT_FAILED / EXPIRED are driven by
+ * the payment saga (never by the seller); DELIVERED and CANCELLED are final.
  */
 export const SELLER_TRANSITIONS = Object.freeze({
-  CONFIRMED: ['PACKING'],
+  CONFIRMED: ['PACKING', 'CANCELLED'],
   PACKING: ['SHIPPING'],
   SHIPPING: ['DELIVERED'],
 });
@@ -15,15 +16,18 @@ export const SELLER_TRANSITIONS = Object.freeze({
 /** The only statuses the seller may move this package to right now. */
 export const nextSellerStatuses = (status) => SELLER_TRANSITIONS[status] || [];
 
-/** Statuses that count as "paid" for revenue and stats. */
+/** Statuses that count as "paid" for revenue and stats (cancelled packages are refunded, not revenue). */
 export const PAID_SUB_STATUSES = ['CONFIRMED', 'PACKING', 'SHIPPING', 'DELIVERED'];
+
+/** Statuses visible in the Seller Central package queue. */
+export const SELLER_VISIBLE_STATUSES = [...PAID_SUB_STATUSES, 'CANCELLED'];
 
 const TRACKING_REGEX = /^[A-Za-z0-9._\- ]{3,100}$/;
 
 /**
- * @returns {{ok: true, tracking_number?: string, carrier?: string} | {ok: false, status: number, code: string, message: string, allowed?: string[]}}
+ * @returns {{ok: true, tracking_number?: string, carrier?: string, note?: string} | {ok: false, status: number, code: string, message: string, allowed?: string[]}}
  */
-export const validateTransition = (from, to, { trackingNumber, carrier } = {}) => {
+export const validateTransition = (from, to, { trackingNumber, carrier, note } = {}) => {
   const allowed = nextSellerStatuses(from);
 
   if (!allowed.includes(to)) {
@@ -36,6 +40,19 @@ export const validateTransition = (from, to, { trackingNumber, carrier } = {}) =
         : `A ${from} package can no longer change status.`,
       allowed,
     };
+  }
+
+  if (to === 'CANCELLED') {
+    const reason = typeof note === 'string' ? note.trim() : '';
+    if (reason.length < 3 || reason.length > 500) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'CANCEL_REASON_REQUIRED',
+        message: 'Enter a cancellation reason (3-500 characters) so the customer knows why it was cancelled.',
+      };
+    }
+    return { ok: true, note: reason };
   }
 
   if (to === 'SHIPPING') {
@@ -55,11 +72,16 @@ export const validateTransition = (from, to, { trackingNumber, carrier } = {}) =
 
 /**
  * New status of the PARENT order after one package changed (null = leave it as it is).
- *  - every package DELIVERED                     -> COMPLETED
- *  - some package shipped/delivered while another is still being prepared -> PARTIALLY_SHIPPED
+ *  - every package CANCELLED                                               -> CANCELLED
+ *  - every package DELIVERED or CANCELLED (and at least one DELIVERED)     -> COMPLETED
+ *  - some package shipped/delivered while another is still being prepared  -> PARTIALLY_SHIPPED
  */
 export const deriveParentStatus = (subStatuses) => {
-  if (subStatuses.length > 0 && subStatuses.every((s) => s === 'DELIVERED')) return 'COMPLETED';
+  if (subStatuses.length === 0) return null;
+  if (subStatuses.every((s) => s === 'CANCELLED')) return 'CANCELLED';
+  if (subStatuses.every((s) => s === 'DELIVERED' || s === 'CANCELLED') && subStatuses.some((s) => s === 'DELIVERED')) {
+    return 'COMPLETED';
+  }
 
   const left = subStatuses.some((s) => s === 'CONFIRMED' || s === 'PACKING');
   const gone = subStatuses.some((s) => s === 'SHIPPING' || s === 'DELIVERED');

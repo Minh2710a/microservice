@@ -54,4 +54,6 @@ export const inventory = {
     call('CommitReservation', { reservation_id: reservationId, order_id: orderId }),
   releaseReservation: ({ reservationId, orderId, reason, expired = false }) =>
     call('ReleaseReservation', { reservation_id: reservationId, order_id: orderId, reason, expired }),
+  returnStock: ({ subOrderId, orderId, items, reason }) =>
+    call('ReturnStock', { sub_order_id: subOrderId, order_id: orderId, items, reason }),
 };

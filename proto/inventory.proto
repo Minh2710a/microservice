@@ -10,6 +10,7 @@ service InventoryService {
   rpc ReserveStock (ReserveStockRequest) returns (ReserveStockResponse);
   rpc CommitReservation (ReservationActionRequest) returns (ReservationActionResponse);
   rpc ReleaseReservation (ReleaseReservationRequest) returns (ReservationActionResponse);
+  rpc ReturnStock (ReturnStockRequest) returns (ReturnStockResponse);
   rpc GetSkuSnapshots (GetSkuSnapshotsRequest) returns (GetSkuSnapshotsResponse);
   rpc GetSpuSellers (GetSpuSellersRequest) returns (GetSpuSellersResponse);
 }
@@ -89,4 +90,19 @@ message SellerInfo {
 
 message GetSpuSellersResponse {
   repeated SellerInfo sellers = 1;
+}
+
+// Return committed stock when a seller cancels a CONFIRMED sub-order (idempotent per sub_order_id)
+message ReturnStockRequest {
+  string sub_order_id = 1;
+  string order_id = 2;
+  repeated OrderItemInput items = 3;
+  string reason = 4;
+}
+
+message ReturnStockResponse {
+  bool success = 1;
+  bool changed = 2;            // false when already returned for this sub_order_id
+  string error_code = 3;
+  string message = 4;
 }

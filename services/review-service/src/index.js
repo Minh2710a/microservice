@@ -5,6 +5,7 @@ import reviewRoutes from './routes/review.routes.js';
 import { startMongo, testMongo } from './config/mongo.js';
 import { testRedisConnection } from './config/redis.js';
 import { r2Enabled } from './config/r2.js';
+import { startReviewMessaging } from './messaging/review.messaging.js';
 
 dotenv.config();
 
@@ -81,7 +82,8 @@ app.listen(PORT, async () => {
   console.log(`===============================================`);
 
   await testRedisConnection();
-  startMongo();
+  await startMongo();
+  await startReviewMessaging();
 });
 
 export default app;

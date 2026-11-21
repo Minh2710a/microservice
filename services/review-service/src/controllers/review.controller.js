@@ -1,7 +1,8 @@
 import { ObjectId } from 'mongodb';
 import { collections, MongoUnavailableError } from '../config/mongo.js';
 import { redis, helpfulKey, viewsKey } from '../config/redis.js';
-import { orderService, UpstreamUnavailableError } from '../config/grpcClients.js';
+import { UpstreamUnavailableError } from '../config/grpcClients.js';
+import { verifyPurchase } from '../services/verifiedPurchase.service.js';
 import { recomputeStats, getStats } from '../services/ratingStats.service.js';
 import { displayName } from '../middleware/auth.middleware.js';
 import { r2Enabled, createUploadUrl, isAcceptableMediaUrl, ALLOWED_TYPES } from '../config/r2.js';
@@ -134,7 +135,7 @@ export const getEligibility = async (req, res) => {
   try {
     const { reviews } = collections();
     const [purchase, mine] = await Promise.all([
-      orderService.checkVerifiedPurchase({ userId: req.user.userId, spuId }),
+      verifyPurchase({ userId: req.user.userId, spuId }),
       reviews.findOne({ spu_id: spuId, user_id: req.user.userId }),
     ]);
 
@@ -167,7 +168,7 @@ export const saveReview = async (req, res) => {
   }
 
   try {
-    const purchase = await orderService.checkVerifiedPurchase({ userId: req.user.userId, spuId });
+    const purchase = await verifyPurchase({ userId: req.user.userId, spuId });
     if (!purchase.is_verified) {
       return res.status(403).json({
         success: false,

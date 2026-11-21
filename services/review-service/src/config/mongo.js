@@ -24,7 +24,13 @@ const ensureIndexes = async (database) => {
   await reviews.createIndex({ spu_id: 1, created_at: -1 });
   await reviews.createIndex({ spu_id: 1, helpful_count: -1, created_at: -1 });
   await reviews.createIndex({ spu_id: 1, rating: 1 });
+  await database.collection('product_questions').createIndex({ spu_id: 1, upvote_count: -1, created_at: -1 });
   await database.collection('product_questions').createIndex({ spu_id: 1, created_at: -1 });
+
+  // Local read-replica of delivered orders (populated by RabbitMQ `order.delivered` + gRPC backfill)
+  const verified = database.collection('verified_purchases');
+  await verified.createIndex({ user_id: 1, spu_id: 1, sku_id: 1 }, { unique: true });
+  await verified.createIndex({ user_id: 1, spu_id: 1, delivered_at: -1 });
 };
 
 /** Connect and keep retrying in the background: the API answers 503 until MongoDB is up. */
@@ -58,5 +64,6 @@ export const collections = () => {
     reviews: db.collection('reviews'),
     ratingStats: db.collection('product_rating_stats'),
     questions: db.collection('product_questions'),
+    verifiedPurchases: db.collection('verified_purchases'),
   };
 };
