@@ -82,7 +82,7 @@ function OrderDetail() {
         <div className={styles.grid}>
           <div>
             {banner && <div className={`${styles.notice} ${styles[banner[0]]}`} role="status">{banner[1]}</div>}
-            <OrderView order={order} />
+            <OrderView order={order} onUpdated={load} />
           </div>
           {order.status === 'AWAITING_PAYMENT' && (
             <section className={styles.card}>

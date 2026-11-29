@@ -21,6 +21,17 @@ import {
   toggleVoucherHandler,
   demoResetFlashVoucher,
 } from '../controllers/voucher.controller.js';
+import {
+  createReturnRequest,
+  listMyReturns,
+  shipReturnBack,
+  openDispute,
+  listSellerReturns,
+  sellerReturnDecision,
+  sellerReceiveAndRefund,
+  listAdminDisputes,
+  resolveDispute,
+} from '../controllers/return.controller.js';
 import { rateLimit, userIdKey } from '../middleware/rateLimit.middleware.js';
 
 const router = Router();
@@ -65,6 +76,17 @@ router.patch(
 router.get('/seller/vouchers', verifyAccessToken, requireRole('seller', 'admin'), getManagedVouchers);
 router.post('/seller/vouchers', verifyAccessToken, requireRole('seller', 'admin'), orderActionLimiter, createVoucherHandler);
 router.patch('/seller/vouchers/:id/toggle', verifyAccessToken, requireRole('seller', 'admin'), orderActionLimiter, toggleVoucherHandler);
+
+// Feature 8: Returns, Refunds & A-to-Z Guarantee (declared before '/:orderId')
+router.post('/returns', verifyAccessToken, orderActionLimiter, createReturnRequest);
+router.get('/returns/my', verifyAccessToken, listMyReturns);
+router.patch('/returns/:id/ship', verifyAccessToken, orderActionLimiter, shipReturnBack);
+router.post('/returns/:id/dispute', verifyAccessToken, orderActionLimiter, openDispute);
+router.get('/seller/returns', verifyAccessToken, requireRole('seller', 'admin'), listSellerReturns);
+router.patch('/seller/returns/:id/decision', verifyAccessToken, requireRole('seller', 'admin'), orderActionLimiter, sellerReturnDecision);
+router.post('/seller/returns/:id/receive', verifyAccessToken, requireRole('seller', 'admin'), orderActionLimiter, sellerReceiveAndRefund);
+router.get('/admin/disputes', verifyAccessToken, requireRole('admin'), listAdminDisputes);
+router.post('/admin/disputes/:id/resolve', verifyAccessToken, requireRole('admin'), orderActionLimiter, resolveDispute);
 
 router.get('/:orderId', verifyAccessToken, getOrder);
 router.post('/:orderId/pay', verifyAccessToken, orderActionLimiter, payOrder);

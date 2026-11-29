@@ -11,6 +11,7 @@ import RevenueChart from '@/components/seller/RevenueChart';
 import StockPanel from '@/components/seller/StockPanel';
 import PackagesPanel from '@/components/seller/PackagesPanel';
 import VouchersPanel from '@/components/seller/VouchersPanel';
+import SellerReturnsPanel from '@/components/seller/SellerReturnsPanel';
 import orderStyles from '@/components/orders/orders.module.css';
 import styles from '@/components/seller/seller.module.css';
 
@@ -99,6 +100,7 @@ export default function SellerCentralPage() {
             <StockPanel onItems={setStockItems} refreshSignal={stockRefresh} />
           </div>
 
+          <SellerReturnsPanel onChanged={() => { loadDashboard(); setStockRefresh((n) => n + 1); }} />
           <VouchersPanel />
         </div>
       )}

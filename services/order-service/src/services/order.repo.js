@@ -68,6 +68,7 @@ const hydrate = async (orderRows, { withHistory = false, run = query } = {}) => 
   const subsByOrder = new Map();
   for (const row of subOrders.rows) {
     const sub = serializeSubOrder(row);
+    sub.return_request = null;
     subById.set(row.id, sub);
     if (!subsByOrder.has(row.parent_order_id)) subsByOrder.set(row.parent_order_id, []);
     subsByOrder.get(row.parent_order_id).push(sub);
@@ -77,12 +78,23 @@ const hydrate = async (orderRows, { withHistory = false, run = query } = {}) => 
   }
 
   if (withHistory && subOrders.rows.length > 0) {
-    const history = await run(
-      `SELECT sub_order_id, from_status, to_status, actor_role, note, tracking_number, carrier, created_at
-       FROM sub_order_status_history
-       WHERE sub_order_id = ANY($1::uuid[]) ORDER BY created_at ASC`,
-      [subOrders.rows.map((s) => s.id)]
-    );
+    const subIds = subOrders.rows.map((s) => s.id);
+    const [history, returns] = await Promise.all([
+      run(
+        `SELECT sub_order_id, from_status, to_status, actor_role, note, tracking_number, carrier, created_at
+         FROM sub_order_status_history
+         WHERE sub_order_id = ANY($1::uuid[]) ORDER BY created_at ASC`,
+        [subIds]
+      ),
+      run(
+        `SELECT id, rma_code, sub_order_id, reason_code, description, evidence_urls, status,
+                refund_amount, refund_status, refund_id, restock_items,
+                return_carrier, return_tracking_number, seller_note, dispute_reason, admin_note,
+                created_at, updated_at
+         FROM return_requests WHERE sub_order_id = ANY($1::uuid[])`,
+        [subIds]
+      ).catch(() => ({ rows: [] })),
+    ]);
     for (const row of history.rows) {
       subById.get(row.sub_order_id)?.history.push({
         from_status: row.from_status,
@@ -93,6 +105,12 @@ const hydrate = async (orderRows, { withHistory = false, run = query } = {}) => 
         carrier: row.carrier,
         created_at: row.created_at,
       });
+    }
+    for (const r of returns.rows) {
+      const target = subById.get(r.sub_order_id);
+      if (target) {
+        target.return_request = { ...r, refund_amount: money(r.refund_amount) };
+      }
     }
   }
 

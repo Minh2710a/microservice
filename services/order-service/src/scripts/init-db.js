@@ -216,6 +216,43 @@ const initDb = async () => {
     }
     console.log(`[Order Migration] Seeded ${seedVouchers.length} demo vouchers (WELCOME50K, FREESHIP, FLASH50, APPLE10)`);
 
+    // Feature 8: Returns, Refunds & A-to-Z Guarantee Disputes
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS return_requests (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        rma_code VARCHAR(32) UNIQUE NOT NULL,
+        sub_order_id UUID NOT NULL REFERENCES sub_orders(id) ON DELETE CASCADE,
+        parent_order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL,
+        seller_id UUID NOT NULL,
+        reason_code VARCHAR(40) NOT NULL
+          CHECK (reason_code IN ('DAMAGED', 'WRONG_ITEM', 'NOT_AS_DESCRIBED', 'MISSING_PARTS', 'CHANGED_MIND')),
+        description TEXT NOT NULL,
+        evidence_urls JSONB NOT NULL DEFAULT '[]'::jsonb,
+        status VARCHAR(25) NOT NULL DEFAULT 'REQUESTED'
+          CHECK (status IN ('REQUESTED', 'APPROVED', 'REJECTED', 'SHIPPED_BACK', 'RECEIVED', 'REFUNDED', 'DISPUTED', 'CLOSED_DENIED')),
+        refund_amount NUMERIC(12, 2) NOT NULL CHECK (refund_amount >= 0),
+        refund_status VARCHAR(25),
+        refund_id VARCHAR(120),
+        restock_items BOOLEAN NOT NULL DEFAULT FALSE,
+        return_carrier VARCHAR(100),
+        return_tracking_number VARCHAR(100),
+        seller_note TEXT,
+        dispute_reason TEXT,
+        admin_note TEXT,
+        resolved_by UUID,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_returns_one_per_sub_order
+        ON return_requests (sub_order_id);
+      CREATE INDEX IF NOT EXISTS idx_returns_user ON return_requests (user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_returns_seller ON return_requests (seller_id, status, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_returns_disputed ON return_requests (status, created_at ASC) WHERE status = 'DISPUTED';
+    `);
+    console.log('[Order Migration] "return_requests" table ready');
+
     process.exit(0);
   } catch (error) {
     console.error('[Order Migration Error]:', error.message);

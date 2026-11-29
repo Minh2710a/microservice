@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { formatVnd } from '@/lib/format';
 import { StatusBadge, SubOrderStepper } from './orderUi';
+import ReturnSubOrderBox from './ReturnSubOrderBox';
 import styles from './orders.module.css';
 
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleString() : '');
@@ -11,7 +12,7 @@ const addressLine = (a) =>
   a ? [a.address_line, a.ward, a.district, a.city, a.postal_code, a.country].filter(Boolean).join(', ') : '';
 
 /** Read-only view of one order: packages per seller, items, tracking, audit trail. */
-export default function OrderView({ order }) {
+export default function OrderView({ order, onUpdated }) {
   return (
     <div className={styles.stack}>
       <section className={styles.card}>
@@ -116,6 +117,8 @@ export default function OrderView({ order }) {
               ))}
             </ul>
           )}
+
+          <ReturnSubOrderBox subOrder={sub} onUpdated={onUpdated} />
         </section>
       ))}
 
