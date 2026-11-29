@@ -508,7 +508,13 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
   if (result.committedVoucherIds?.length) await clearVoucherLocksRedis(orderId, result.committedVoucherIds);
   if (result.releasedVoucherIds?.length) await releaseVouchersRedis(orderId, result.releasedVoucherIds);
   if (result.paid) {
-    publish('x.domain.events', 'order.paid', { orderId });
+    const paidOrder = result.body?.order;
+    publish('x.domain.events', 'order.paid', {
+      orderId,
+      orderCode: paidOrder?.order_code,
+      userId: paidOrder?.user_id || userId,
+      sellerIds: [...new Set((paidOrder?.sub_orders || []).map((s) => s.seller_id).filter(Boolean))],
+    });
   }
   return { statusCode: result.statusCode, body: result.body };
 };

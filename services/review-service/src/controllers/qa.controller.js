@@ -190,6 +190,24 @@ export const answerQuestion = async (req, res) => {
       return res.status(409).json({ success: false, code: 'THREAD_FULL', message: 'This question already has the maximum number of answers.' });
     }
     const upvoted = await upvotedSet([updated], req.user.userId);
+    if (updated.user_id && updated.user_id !== req.user.userId) {
+      const notifUrl = (process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:4007').replace(/\/+$/, '');
+      fetch(`${notifUrl}/internal/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(process.env.INTERNAL_API_KEY ? { 'x-internal-key': process.env.INTERNAL_API_KEY } : {}) },
+        body: JSON.stringify({
+          routingKey: 'qa.answered',
+          payload: {
+            answerId: answer.answer_id,
+            userId: updated.user_id,
+            spuId: updated.spu_id,
+            answererName: answer.user_name,
+            content: answer.content,
+          },
+        }),
+        signal: AbortSignal.timeout(2000),
+      }).catch(() => {});
+    }
     return res.status(201).json({ success: true, question: serializeQuestion(updated, { viewerId: req.user.userId, upvoted }) });
   } catch (error) {
     if (error instanceof UpstreamUnavailableError) return fail(res, error, 'AnswerQuestion Controller Error');

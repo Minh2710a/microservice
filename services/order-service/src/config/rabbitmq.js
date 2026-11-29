@@ -70,9 +70,25 @@ export const startRabbit = async (setup) => {
   }
 };
 
-/** Fire-and-forget publish. Returns false when RabbitMQ is disabled / disconnected. */
+const NOTIF_URL = (process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:4007').replace(/\/+$/, '');
+const INTERNAL_KEY = process.env.INTERNAL_API_KEY || '';
+
+const forwardToNotificationHttp = (routingKey, payload) => {
+  if (!NOTIF_URL) return;
+  fetch(`${NOTIF_URL}/internal/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(INTERNAL_KEY ? { 'x-internal-key': INTERNAL_KEY } : {}) },
+    body: JSON.stringify({ routingKey, payload }),
+    signal: AbortSignal.timeout(2000),
+  }).catch(() => {});
+};
+
+/** Fire-and-forget publish. Falls back to notification-service HTTP when RabbitMQ is off. */
 export const publish = (exchange, routingKey, payload, options = {}) => {
-  if (!channel) return false;
+  if (!channel) {
+    if (exchange === 'x.domain.events') forwardToNotificationHttp(routingKey, payload);
+    return false;
+  }
   try {
     return channel.publish(exchange, routingKey, Buffer.from(JSON.stringify(payload)), {
       contentType: 'application/json',

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import AmazonLogo from '@/components/AmazonLogo';
+import NotificationBell from '@/components/notifications/NotificationBell';
 
 /** Header + footer shared by the shopping pages (checkout, orders). */
 export default function PageShell({ active, breadcrumb, title, children }) {
@@ -25,6 +26,7 @@ export default function PageShell({ active, breadcrumb, title, children }) {
             <Link href="/orders" aria-current={active === 'orders' ? 'page' : undefined}>Orders</Link>
             <Link href="/checkout" aria-current={active === 'checkout' ? 'page' : undefined}>Checkout</Link>
           </nav>
+          {user && <NotificationBell />}
           {user && (
             <button className="header-button" onClick={signout}>Sign out ↗</button>
           )}

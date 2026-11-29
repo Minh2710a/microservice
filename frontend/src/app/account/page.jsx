@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import AmazonLogo from '@/components/AmazonLogo';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import SessionsPanel from '@/components/account/SessionsPanel';
 import AddressesPanel from '@/components/account/AddressesPanel';
 import SellerPanel from '@/components/account/SellerPanel';
@@ -37,6 +38,7 @@ export default function AccountSettingsPage() {
             <Link href="/orders">Orders</Link>
             <Link href="/checkout">Checkout</Link>
           </nav>
+          {user && <NotificationBell />}
           {user && (
             <button className="header-button" onClick={signout}>Sign out ↗</button>
           )}

@@ -328,6 +328,19 @@ export const updateSubOrderStatus = async (req, res) => {
       };
     });
 
+    if (outcome.changed) {
+      publish('x.domain.events', 'order.sub_order.status_changed', {
+        subOrderId,
+        subOrderCode: outcome.sub.sub_order_code,
+        orderId: outcome.sub.parent_order_id,
+        userId: outcome.sub.user_id,
+        sellerId: outcome.sub.seller_id,
+        toStatus,
+        trackingNumber: req.body?.tracking_number || outcome.sub.tracking_number || null,
+        carrier: req.body?.carrier || outcome.sub.carrier || null,
+      });
+    }
+
     if (outcome.changed && toStatus === 'DELIVERED') {
       // Push delivered items to RabbitMQ so review-service populates its local `verified_purchases` replica
       publish('x.domain.events', 'order.delivered', {

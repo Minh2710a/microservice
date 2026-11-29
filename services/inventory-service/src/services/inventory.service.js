@@ -247,6 +247,7 @@ export const reserveStock = async ({ orderId, userId, items, ttlSeconds }) => {
 
   /* ---- Tier 2: NeonDB ---- */
   try {
+    const lowStockHits = [];
     const expiresAt = await withTransaction(async (client) => {
       if (LOCK_STRATEGY === 'pessimistic') {
         // Always lock in sku_id order => two orders can never deadlock each other
@@ -260,6 +261,17 @@ export const reserveStock = async ({ orderId, userId, items, ttlSeconds }) => {
       for (const item of normalized) {
         const after = await deductStock(client, item.sku_id, item.quantity);
         deducted.push({ item, after });
+        const snap = rowsBySku.get(item.sku_id);
+        if (Number(after.available_stock) <= Number(snap.low_stock_threshold)) {
+          lowStockHits.push({
+            skuId: item.sku_id,
+            spuId: snap.spu_id,
+            sellerId: snap.seller_id,
+            productTitle: snap.product_title,
+            variantLabel: snap.variant_label,
+            availableStock: Number(after.available_stock),
+          });
+        }
       }
 
       const reservation = await client.query(
@@ -293,6 +305,9 @@ export const reserveStock = async ({ orderId, userId, items, ttlSeconds }) => {
     );
     if (rabbitEnabled()) {
       publish('x.inventory.wait', 'reservation.wait', { reservationId, orderId }, { expiration: String(ttl * 1000) });
+    }
+    for (const hit of lowStockHits) {
+      publish('x.domain.events', 'inventory.low_stock', hit);
     }
 
     return {
@@ -413,6 +428,7 @@ export const releaseReservation = async ({ reservationId, orderId, reason, expir
       }
 
       const items = await loadReservationItems(reservationId, client);
+      const backInStock = [];
       for (const item of items) {
         const updated = await client.query(
           `UPDATE inventory
@@ -420,16 +436,26 @@ export const releaseReservation = async ({ reservationId, orderId, reason, expir
                reserved_stock  = reserved_stock - $1,
                version = version + 1, updated_at = NOW()
            WHERE sku_id = $2 AND reserved_stock >= $1
-           RETURNING available_stock, reserved_stock`,
+           RETURNING sku_id, spu_id, product_title, variant_label, available_stock, reserved_stock`,
           [item.quantity, item.sku_id]
         );
         if (updated.rowCount === 0) throw new Error(`Reserved stock mismatch for ${item.sku_id}`);
+        const row = updated.rows[0];
+        if (Number(row.available_stock) - item.quantity === 0 && Number(row.available_stock) > 0) {
+          backInStock.push({
+            skuId: row.sku_id,
+            spuId: row.spu_id,
+            productTitle: row.product_title,
+            variantLabel: row.variant_label,
+            availableStock: Number(row.available_stock),
+          });
+        }
         await writeLedger(client, {
           skuId: item.sku_id,
           orderId: reservation.order_id,
           type: expired ? 'EXPIRE' : 'RELEASE',
           delta: item.quantity,
-          after: updated.rows[0],
+          after: row,
         });
       }
 
@@ -439,7 +465,7 @@ export const releaseReservation = async ({ reservationId, orderId, reason, expir
          WHERE id = $1`,
         [reservationId, finalStatus, reason || (expired ? 'EXPIRED' : 'RELEASED')]
       );
-      return { status: finalStatus, changed: true, orderId: reservation.order_id, items };
+      return { status: finalStatus, changed: true, orderId: reservation.order_id, items, backInStock };
     });
 
     if (outcome.notFound) {
@@ -458,6 +484,9 @@ export const releaseReservation = async ({ reservationId, orderId, reason, expir
           reservationId,
           orderId: outcome.orderId,
         });
+      }
+      for (const b of outcome.backInStock || []) {
+        publish('x.domain.events', 'inventory.back_in_stock', b);
       }
     }
 
@@ -618,6 +647,15 @@ export const restockSku = async ({ skuId, userId, isAdmin, quantityAdd = 0, lowS
       await redis.restockStock(1, stockKey(skuId), String(add), String(outcome.available_stock));
     } catch (error) {
       console.warn(`[Inventory] Could not update Redis stock for ${skuId}: ${error.message}`);
+    }
+    if (Number(outcome.available_stock) - add === 0 && Number(outcome.available_stock) > 0) {
+      publish('x.domain.events', 'inventory.back_in_stock', {
+        skuId: outcome.sku_id,
+        spuId: outcome.spu_id,
+        productTitle: outcome.product_title,
+        variantLabel: outcome.variant_label,
+        availableStock: Number(outcome.available_stock),
+      });
     }
   }
   return { sku: sellerItem(outcome) };

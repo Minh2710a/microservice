@@ -287,6 +287,24 @@ export const replyToReview = async (req, res) => {
       replied_at: new Date(),
     };
     await reviews.updateOne({ _id: review._id }, { $set: { seller_reply: reply, updated_at: new Date() } });
+    // Notify the reviewer (fire-and-forget)
+    const notifUrl = (process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:4007').replace(/\/+$/, '');
+    fetch(`${notifUrl}/internal/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(process.env.INTERNAL_API_KEY ? { 'x-internal-key': process.env.INTERNAL_API_KEY } : {}) },
+      body: JSON.stringify({
+        routingKey: 'review.replied',
+        payload: {
+          reviewId,
+          userId: review.user_id,
+          spuId: review.spu_id,
+          sellerName: reply.seller_name,
+          content: reply.content,
+          repliedAt: reply.replied_at.toISOString(),
+        },
+      }),
+      signal: AbortSignal.timeout(2000),
+    }).catch(() => {});
     return res.status(200).json({ success: true, seller_reply: reply });
   } catch (error) {
     return fail(res, error, 'ReplyToReview Controller Error');
