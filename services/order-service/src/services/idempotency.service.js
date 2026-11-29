@@ -12,6 +12,7 @@ export const IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9_-]{8,100}$/;
 export const hashRequest = (payload) => {
   const normalized = JSON.stringify({
     items: [...payload.items].sort((a, b) => (a.sku_id < b.sku_id ? -1 : 1)),
+    voucher_codes: [...(payload.voucher_codes || [])].sort(),
     payment_method: payload.payment_method,
     shipping_address: payload.shipping_address,
   });

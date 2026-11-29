@@ -47,14 +47,18 @@ const run = async () => {
 
     let subOrders = 0;
     let items = 0;
-    const hasOrders = await client.query(`SELECT to_regclass('public.sub_orders') AS t, to_regclass('public.order_items') AS i`);
+    let vouchers = 0;
+    const hasOrders = await client.query(`SELECT to_regclass('public.sub_orders') AS t, to_regclass('public.order_items') AS i, to_regclass('public.vouchers') AS v`);
     if (oldIds.length > 0 && hasOrders.rows[0].t && hasOrders.rows[0].i) {
       subOrders = (await client.query('UPDATE sub_orders SET seller_id = $1 WHERE seller_id = ANY($2::uuid[])', [user.id, oldIds])).rowCount;
       items = (await client.query('UPDATE order_items SET seller_id = $1 WHERE seller_id = ANY($2::uuid[])', [user.id, oldIds])).rowCount;
     }
+    if (oldIds.length > 0 && hasOrders.rows[0].v) {
+      vouchers = (await client.query('UPDATE vouchers SET seller_id = $1 WHERE seller_id = ANY($2::uuid[])', [user.id, oldIds])).rowCount;
+    }
     await client.query('COMMIT');
 
-    console.log(`[assign-seller] "${shop}" now belongs to ${email}: ${inventory.rowCount} SKUs, ${subOrders} sub-orders, ${items} order items.`);
+    console.log(`[assign-seller] "${shop}" now belongs to ${email}: ${inventory.rowCount} SKUs, ${subOrders} sub-orders, ${items} order items, ${vouchers} vouchers.`);
     process.exitCode = 0;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});

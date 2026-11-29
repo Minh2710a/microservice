@@ -35,6 +35,19 @@ export default function OrderView({ order }) {
           <span>Shipping ({order.sub_orders.length} package{order.sub_orders.length > 1 ? 's' : ''})</span>
           <span>{order.shipping_fee ? formatVnd(order.shipping_fee) : 'Free'}</span>
         </div>
+        {order.discount_amount > 0 && (
+          <div className={styles.summaryRow} style={{ color: '#25603a' }}>
+            <span>
+              Vouchers{' '}
+              {order.vouchers?.map((v) => (
+                <span key={v.code} className={`${styles.badge} ${styles.green}`} style={{ marginLeft: 4 }}>
+                  {v.code}
+                </span>
+              ))}
+            </span>
+            <span>−{formatVnd(order.discount_amount)}</span>
+          </div>
+        )}
         <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
           <span>Total</span>
           <span>{formatVnd(order.total_amount)}</span>
@@ -86,6 +99,12 @@ export default function OrderView({ order }) {
             <span>Shipping</span>
             <span>{sub.shipping_fee ? formatVnd(sub.shipping_fee) : 'Free'}</span>
           </div>
+          {sub.discount_amount > 0 && (
+            <div className={styles.summaryRow} style={{ color: '#25603a' }}>
+              <span>Voucher discount</span>
+              <span>−{formatVnd(sub.discount_amount)}</span>
+            </div>
+          )}
 
           {sub.history.length > 0 && (
             <ul className={styles.timeline}>

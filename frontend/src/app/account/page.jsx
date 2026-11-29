@@ -9,6 +9,7 @@ import SessionsPanel from '@/components/account/SessionsPanel';
 import AddressesPanel from '@/components/account/AddressesPanel';
 import SellerPanel from '@/components/account/SellerPanel';
 import AdminSellerReview from '@/components/account/AdminSellerReview';
+import VouchersPanel from '@/components/seller/VouchersPanel';
 import styles from '@/components/account/account.module.css';
 
 export default function AccountSettingsPage() {
@@ -71,7 +72,14 @@ export default function AccountSettingsPage() {
 
             <SessionsPanel />
             <AddressesPanel />
-            {user.role === 'admin' ? <AdminSellerReview /> : <SellerPanel />}
+            {user.role === 'admin' ? (
+              <>
+                <AdminSellerReview />
+                <VouchersPanel />
+              </>
+            ) : (
+              <SellerPanel />
+            )}
           </>
         )}
       </main>

@@ -11,6 +11,7 @@ import {
 } from '../services/order.saga.js';
 import { getOrderDetail, listOrders } from '../services/order.repo.js';
 import { claimKey, completeKey, releaseKey, hashRequest, IDEMPOTENCY_KEY_REGEX } from '../services/idempotency.service.js';
+import { normalizeVoucherCodes } from '../services/voucher.service.js';
 import { availablePaymentMethods, isPaymentMethodAvailable, mockEnabled } from '../services/payment/index.js';
 import { verifyStripeWebhook, interpretStripeEvent } from '../services/payment/stripe.js';
 import { verifyVnpayQuery } from '../services/payment/vnpay.js';
@@ -95,10 +96,16 @@ const validateCheckout = (body = {}) => {
     errors.shipping_address = 'The delivery address is too long.';
   }
 
+  const voucherCodes = normalizeVoucherCodes(body.voucher_codes);
+  if (voucherCodes.length > 5) {
+    errors.voucher_codes = 'At most 5 voucher codes can be applied per order.';
+  }
+
   return {
     errors,
     value: {
       items: [...merged.entries()].map(([sku_id, quantity]) => ({ sku_id, quantity })),
+      voucher_codes: voucherCodes,
       payment_method: paymentMethod,
       shipping_address: address,
     },
@@ -175,6 +182,7 @@ export const checkout = async (req, res) => {
       userId,
       idempotencyKey,
       items: value.items,
+      voucherCodes: value.voucher_codes,
       shippingAddress: value.shipping_address,
       paymentMethod: value.payment_method,
       ipAddress: req.ip,

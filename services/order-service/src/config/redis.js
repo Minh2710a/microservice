@@ -109,4 +109,69 @@ redis.defineCommand('slidingWindowLimit', {
   `,
 });
 
+export const voucherRemKey = (voucherId) => `voucher:rem:${voucherId}`;
+export const voucherLockKey = (voucherId, orderId) => `voucher:lock:${voucherId}:${orderId}`;
+
+/**
+ * TIER 1 - atomic, all-or-nothing multi-voucher claim in Redis (<1ms).
+ *   KEYS[1..N]     = voucher:lock:<voucherId>:<orderId>
+ *   KEYS[N+1..2N]  = voucher:rem:<voucherId>
+ *   ARGV[1]        = N (number of vouchers)
+ *   ARGV[2]        = lock TTL seconds
+ *
+ * Returns:
+ *   { 1, 'OK' }
+ *   { 0, <remKey> }   exhausted (0 uses left)
+ *   { -1, <remKey> }  cache key missing (needs warmup)
+ */
+redis.defineCommand('claimVouchers', {
+  lua: `
+    local n = tonumber(ARGV[1])
+    local ttl = tonumber(ARGV[2])
+
+    for i = 1, n do
+      if redis.call('EXISTS', KEYS[i]) == 0 then
+        local raw = redis.call('GET', KEYS[n + i])
+        if not raw then
+          return { -1, KEYS[n + i] }
+        end
+        if tonumber(raw) < 1 then
+          return { 0, KEYS[n + i] }
+        end
+      end
+    end
+
+    for i = 1, n do
+      if redis.call('EXISTS', KEYS[i]) == 0 then
+        redis.call('DECR', KEYS[n + i])
+        redis.call('SET', KEYS[i], 'RESERVED', 'EX', ttl)
+      end
+    end
+
+    return { 1, 'OK' }
+  `,
+});
+
+/**
+ * Idempotent voucher release in Redis (guarded by the lock key).
+ *   KEYS[1..N]     = voucher:lock:<voucherId>:<orderId>
+ *   KEYS[N+1..2N]  = voucher:rem:<voucherId>
+ *   ARGV[1]        = N
+ */
+redis.defineCommand('releaseVouchers', {
+  lua: `
+    local n = tonumber(ARGV[1])
+    local released = 0
+    for i = 1, n do
+      if redis.call('DEL', KEYS[i]) == 1 then
+        if redis.call('EXISTS', KEYS[n + i]) == 1 then
+          redis.call('INCR', KEYS[n + i])
+        end
+        released = released + 1
+      end
+    end
+    return released
+  `,
+});
+
 export default { redis, testRedisConnection };

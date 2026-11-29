@@ -4,6 +4,13 @@ import { inventory, InventoryUnavailableError } from '../config/inventoryClient.
 import { publish } from '../config/rabbitmq.js';
 import { createPaymentSession } from './payment/index.js';
 import { getOrderDetail } from './order.repo.js';
+import {
+  reserveVouchersForOrder,
+  commitVouchersInTx,
+  releaseVouchersInTx,
+  releaseVouchersRedis,
+  clearVoucherLocksRedis,
+} from './voucher.service.js';
 
 /* ------------------------------------------------------------------ */
 /* Configuration                                                       */
@@ -113,7 +120,7 @@ const releaseQuietly = async (reservationId, orderId, reason) => {
  * @param {string} [ctx.ipAddress]
  * @returns {Promise<{statusCode:number, body:object}>}
  */
-export const placeOrder = async ({ userId, idempotencyKey, items, shippingAddress, paymentMethod, ipAddress }) => {
+export const placeOrder = async ({ userId, idempotencyKey, items, voucherCodes = [], shippingAddress, paymentMethod, ipAddress }) => {
   /* ---- 0. Authoritative prices come from inventory-service, never from the client ---- */
   let snapshots;
   try {
@@ -172,11 +179,12 @@ export const placeOrder = async ({ userId, idempotencyKey, items, shippingAddres
 
       for (const [index, pkg] of packages.entries()) {
         const subOrderId = randomUUID();
+        pkg.subOrderId = subOrderId;
         await client.query(
           `INSERT INTO sub_orders
              (id, sub_order_code, parent_order_id, user_id, seller_id, seller_name, status,
-              subtotal_amount, shipping_fee, total_amount)
-           VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $7, $8, $9)`,
+              subtotal_amount, shipping_fee, discount_amount, total_amount)
+           VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', $7, $8, 0, $9)`,
           [subOrderId, `${orderCode}-S${index + 1}`, orderId, userId, pkg.seller_id, pkg.seller_name, pkg.subtotal, pkg.shipping, pkg.total]
         );
         await client.query(
@@ -285,18 +293,89 @@ export const placeOrder = async ({ userId, idempotencyKey, items, shippingAddres
     });
   }
 
+  /* ---- 3.5. RESERVE_VOUCHERS: Redis Lua + NeonDB lock (compensates stock on failure) ---- */
+  let discountAmount = 0;
+  let finalTotal = total;
+  let reservedVoucherIds = [];
+  let appliedVouchers = [];
+
+  if (voucherCodes.length > 0) {
+    let voucherRes;
+    try {
+      voucherRes = await reserveVouchersForOrder({ orderId, userId, packages, voucherCodes });
+    } catch (error) {
+      console.error('[Saga] reserveVouchersForOrder failed:', error.message);
+      await releaseQuietly(reservation.reservation_id, orderId, 'VOUCHER_ERROR');
+      await failOrder(orderId, {
+        status: 'CANCELLED',
+        subStatus: 'CANCELLED',
+        reason: 'VOUCHER_ERROR',
+        step: 'RESERVE_VOUCHERS',
+        error: error.message,
+      });
+      return reply(500, { success: false, code: 'VOUCHER_ERROR', message: 'Could not apply vouchers. Please try again.' });
+    }
+
+    if (!voucherRes.ok) {
+      await releaseQuietly(reservation.reservation_id, orderId, voucherRes.code);
+      await failOrder(orderId, {
+        status: 'CANCELLED',
+        subStatus: 'CANCELLED',
+        reason: voucherRes.message,
+        step: 'RESERVE_VOUCHERS',
+        error: voucherRes.message,
+        payload: { code: voucherRes.code },
+      });
+      return reply(voucherRes.statusCode, {
+        success: false,
+        code: voucherRes.code,
+        message: voucherRes.message,
+        order_code: orderCode,
+      });
+    }
+
+    discountAmount = voucherRes.totalDiscount;
+    finalTotal = Math.max(0, total - discountAmount);
+    reservedVoucherIds = voucherRes.voucherIds;
+    appliedVouchers = voucherRes.applied;
+
+    // Persist discounted totals onto parent & sub-orders before initiating payment
+    await withTransaction(async (client) => {
+      await client.query('UPDATE orders SET discount_amount = $2, total_amount = $3, updated_at = NOW() WHERE id = $1', [
+        orderId,
+        discountAmount,
+        finalTotal,
+      ]);
+      for (const pkg of packages) {
+        const subDiscount = voucherRes.packageDiscount.get(pkg.seller_id) || 0;
+        const subTotal = Math.max(0, pkg.total - subDiscount);
+        await client.query(
+          'UPDATE sub_orders SET discount_amount = $2, total_amount = $3, updated_at = NOW() WHERE id = $1',
+          [pkg.subOrderId, subDiscount, subTotal]
+        );
+      }
+      await logSaga(client.query.bind(client), orderId, 'RESERVE_VOUCHERS', 'SUCCEEDED', {
+        payload: { codes: appliedVouchers.map((a) => a.voucher.code), discount: discountAmount },
+      });
+    });
+  }
+
   /* ---- 4. INIT_PAYMENT ---- */
   let session;
   try {
     session = await createPaymentSession(
       paymentMethod,
-      { id: orderId, order_code: orderCode, total_amount: total, reservation_expires_at: reservation.expires_at },
+      { id: orderId, order_code: orderCode, total_amount: finalTotal, reservation_expires_at: reservation.expires_at },
       { ipAddress }
     );
   } catch (error) {
     console.error('[Saga] createPaymentSession failed:', error.message);
-    // Compensating transaction: give the stock back
+    // Compensating transaction: give stock AND vouchers back
     await releaseQuietly(reservation.reservation_id, orderId, 'PAYMENT_INIT_FAILED');
+    if (reservedVoucherIds.length > 0) {
+      await withTransaction((client) => releaseVouchersInTx(client, orderId)).catch(() => {});
+      await releaseVouchersRedis(orderId, reservedVoucherIds);
+    }
     await failOrder(orderId, {
       status: 'PAYMENT_FAILED',
       subStatus: 'PAYMENT_FAILED',
@@ -374,20 +453,25 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
 
       if (!commit.success) {
         // The hold was lost (expired / released) before the money arrived: the order cannot be fulfilled
+        const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
         await logSaga(run, orderId, 'COMMIT_STOCK', 'FAILED', { error: commit.message });
         await transitionOrder(run, orderId, {
           status: 'EXPIRED',
           subStatus: 'EXPIRED',
           reason: 'Payment received after the reservation expired - refund required',
         });
-        return reply(409, {
-          success: false,
-          code: 'RESERVATION_EXPIRED',
-          message: 'The 15-minute reservation had already expired, so the order was not confirmed.',
-          status: 'EXPIRED',
-        });
+        return {
+          ...reply(409, {
+            success: false,
+            code: 'RESERVATION_EXPIRED',
+            message: 'The 15-minute reservation had already expired, so the order was not confirmed.',
+            status: 'EXPIRED',
+          }),
+          releasedVoucherIds,
+        };
       }
 
+      const committedVoucherIds = await commitVouchersInTx(client, orderId);
       await transitionOrder(run, orderId, {
         status: 'PAID',
         subStatus: 'CONFIRMED',
@@ -396,7 +480,7 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
       });
       await logSaga(run, orderId, 'COMMIT_STOCK', 'SUCCEEDED', { payload: { reservation_id: order.reservation_id } });
 
-      return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), paid: true };
+      return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), paid: true, committedVoucherIds };
     }
 
     // outcome === 'failed' -> compensating transaction
@@ -410,6 +494,7 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
       return reply(409, { success: false, code: 'RELEASE_FAILED', message: release.message });
     }
 
+    const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
     await transitionOrder(run, orderId, {
       status: 'PAYMENT_FAILED',
       subStatus: 'PAYMENT_FAILED',
@@ -417,9 +502,11 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
     });
     await logSaga(run, orderId, 'COMPENSATE_RELEASE_STOCK', 'COMPENSATED', { payload: { reason: 'PAYMENT_FAILED' } });
 
-    return reply(200, { success: true, order: await getOrderDetail(orderId, { run }) });
+    return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), releasedVoucherIds };
   });
 
+  if (result.committedVoucherIds?.length) await clearVoucherLocksRedis(orderId, result.committedVoucherIds);
+  if (result.releasedVoucherIds?.length) await releaseVouchersRedis(orderId, result.releasedVoucherIds);
   if (result.paid) {
     publish('x.domain.events', 'order.paid', { orderId });
   }
@@ -431,8 +518,8 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
 /* ------------------------------------------------------------------ */
 
 /** Customer cancels an order that is still waiting for payment. */
-export const cancelOrder = async ({ orderId, userId }) =>
-  withTransaction(async (client) => {
+export const cancelOrder = async ({ orderId, userId }) => {
+  const result = await withTransaction(async (client) => {
     const run = client.query.bind(client);
     const found = await lockOrder(client, orderId, userId);
     if (found.rowCount === 0) return orderNotFound();
@@ -460,6 +547,7 @@ export const cancelOrder = async ({ orderId, userId }) =>
       return reply(409, { success: false, code: 'RELEASE_FAILED', message: release.message });
     }
 
+    const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
     await transitionOrder(run, orderId, {
       status: 'CANCELLED',
       subStatus: 'CANCELLED',
@@ -469,16 +557,20 @@ export const cancelOrder = async ({ orderId, userId }) =>
     });
     await logSaga(run, orderId, 'COMPENSATE_RELEASE_STOCK', 'COMPENSATED', { payload: { reason: 'CUSTOMER_CANCELLED' } });
 
-    return reply(200, { success: true, order: await getOrderDetail(orderId, { run }) });
+    return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), releasedVoucherIds };
   });
 
+  if (result.releasedVoucherIds?.length) await releaseVouchersRedis(orderId, result.releasedVoucherIds);
+  return { statusCode: result.statusCode, body: result.body };
+};
+
 /**
- * Expire an unpaid order and return its stock.
+ * Expire an unpaid order and return its stock & vouchers.
  * @param {{requireDue?: boolean}} options requireDue=true only expires orders whose window elapsed
  * @returns {Promise<boolean>} true when the order was expired by this call
  */
-export const expireOrder = async (orderId, { requireDue = false } = {}) =>
-  withTransaction(async (client) => {
+export const expireOrder = async (orderId, { requireDue = false } = {}) => {
+  const outcome = await withTransaction(async (client) => {
     const run = client.query.bind(client);
     const found = await client.query(
       `SELECT * FROM orders
@@ -487,7 +579,7 @@ export const expireOrder = async (orderId, { requireDue = false } = {}) =>
        FOR UPDATE SKIP LOCKED`,
       [orderId]
     );
-    if (found.rowCount === 0) return false;
+    if (found.rowCount === 0) return { expired: false };
     const order = found.rows[0];
 
     const release = await inventory.releaseReservation({
@@ -498,17 +590,22 @@ export const expireOrder = async (orderId, { requireDue = false } = {}) =>
     });
     if (!release.success && release.error_code !== 'NOT_FOUND') {
       console.warn(`[Saga] Cannot expire order ${orderId}: ${release.message}`);
-      return false;
+      return { expired: false };
     }
 
+    const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
     await transitionOrder(run, orderId, {
       status: 'EXPIRED',
       subStatus: 'EXPIRED',
       reason: 'Payment window expired',
     });
     await logSaga(run, orderId, 'COMPENSATE_RELEASE_STOCK', 'COMPENSATED', { payload: { reason: 'EXPIRED' } });
-    return true;
+    return { expired: true, releasedVoucherIds };
   });
+
+  if (outcome.releasedVoucherIds?.length) await releaseVouchersRedis(orderId, outcome.releasedVoucherIds);
+  return outcome.expired;
+};
 
 /* ------------------------------------------------------------------ */
 /* Sweepers                                                            */

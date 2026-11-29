@@ -13,6 +13,14 @@ import {
 import { verifyAccessToken } from '../middleware/auth.middleware.js';
 import { requireRole } from '../middleware/rbac.middleware.js';
 import { getDashboard, listSubOrders, updateSubOrderStatus } from '../controllers/sellerOrder.controller.js';
+import {
+  getAvailableVouchers,
+  previewVouchersHandler,
+  getManagedVouchers,
+  createVoucherHandler,
+  toggleVoucherHandler,
+  demoResetFlashVoucher,
+} from '../controllers/voucher.controller.js';
 import { rateLimit, userIdKey } from '../middleware/rateLimit.middleware.js';
 
 const router = Router();
@@ -34,18 +42,17 @@ const orderActionLimiter = rateLimit({
 
 // Public
 router.get('/config', getConfig);
+router.get('/vouchers/available', getAvailableVouchers);
 router.get('/payments/vnpay/return', vnpayReturn);
 router.get('/payments/vnpay/ipn', vnpayIpn);
 
 // Authenticated customer
+router.post('/vouchers/preview', verifyAccessToken, previewVouchersHandler);
+router.post('/vouchers/demo/reset', verifyAccessToken, demoResetFlashVoucher);
 router.post('/checkout', verifyAccessToken, checkoutLimiter, checkout);
 router.get('/my', verifyAccessToken, getMyOrders);
-router.get('/:orderId', verifyAccessToken, getOrder);
-router.post('/:orderId/pay', verifyAccessToken, orderActionLimiter, payOrder);
-router.post('/:orderId/cancel', verifyAccessToken, orderActionLimiter, cancelOrderHandler);
-router.post('/:orderId/demo/expire', verifyAccessToken, orderActionLimiter, demoExpire);
 
-// Seller Central (fulfilment state machine + dashboard). Declared before '/:orderId' on purpose.
+// Seller Central (fulfilment state machine + dashboard + vouchers). Declared before '/:orderId' on purpose.
 router.get('/seller/dashboard', verifyAccessToken, requireRole('seller', 'admin'), getDashboard);
 router.get('/seller/sub-orders', verifyAccessToken, requireRole('seller', 'admin'), listSubOrders);
 router.patch(
@@ -55,5 +62,13 @@ router.patch(
   orderActionLimiter,
   updateSubOrderStatus
 );
+router.get('/seller/vouchers', verifyAccessToken, requireRole('seller', 'admin'), getManagedVouchers);
+router.post('/seller/vouchers', verifyAccessToken, requireRole('seller', 'admin'), orderActionLimiter, createVoucherHandler);
+router.patch('/seller/vouchers/:id/toggle', verifyAccessToken, requireRole('seller', 'admin'), orderActionLimiter, toggleVoucherHandler);
+
+router.get('/:orderId', verifyAccessToken, getOrder);
+router.post('/:orderId/pay', verifyAccessToken, orderActionLimiter, payOrder);
+router.post('/:orderId/cancel', verifyAccessToken, orderActionLimiter, cancelOrderHandler);
+router.post('/:orderId/demo/expire', verifyAccessToken, orderActionLimiter, demoExpire);
 
 export default router;

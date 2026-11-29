@@ -10,6 +10,7 @@ import PageShell from '@/components/orders/PageShell';
 import RevenueChart from '@/components/seller/RevenueChart';
 import StockPanel from '@/components/seller/StockPanel';
 import PackagesPanel from '@/components/seller/PackagesPanel';
+import VouchersPanel from '@/components/seller/VouchersPanel';
 import orderStyles from '@/components/orders/orders.module.css';
 import styles from '@/components/seller/seller.module.css';
 
@@ -97,6 +98,8 @@ export default function SellerCentralPage() {
             <PackagesPanel onChanged={() => { loadDashboard(); setStockRefresh((n) => n + 1); }} />
             <StockPanel onItems={setStockItems} refreshSignal={stockRefresh} />
           </div>
+
+          <VouchersPanel />
         </div>
       )}
     </PageShell>

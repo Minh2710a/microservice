@@ -30,6 +30,7 @@ const serializeSubOrder = (s) => ({
   status: s.status,
   subtotal_amount: money(s.subtotal_amount),
   shipping_fee: money(s.shipping_fee),
+  discount_amount: money(s.discount_amount),
   total_amount: money(s.total_amount),
   tracking_number: s.tracking_number,
   carrier: s.carrier,
@@ -108,12 +109,27 @@ export const getOrderDetail = async (orderId, { userId = null, run = query } = {
   if (found.rowCount === 0) return null;
 
   const [order] = await hydrate(found.rows, { withHistory: true, run });
-  const saga = await run(
-    `SELECT step_name, status, error_message, created_at
-     FROM order_saga_logs WHERE order_id = $1 ORDER BY created_at ASC`,
-    [orderId]
-  );
+  const [saga, vouchers] = await Promise.all([
+    run(
+      `SELECT step_name, status, error_message, created_at
+       FROM order_saga_logs WHERE order_id = $1 ORDER BY created_at ASC`,
+      [orderId]
+    ),
+    run(
+      `SELECT r.discount_amount, r.status, v.code, v.title, v.scope
+       FROM voucher_redemptions r JOIN vouchers v ON v.id = r.voucher_id
+       WHERE r.order_id = $1 ORDER BY v.scope DESC, v.code ASC`,
+      [orderId]
+    ),
+  ]);
   order.saga_log = saga.rows;
+  order.vouchers = vouchers.rows.map((v) => ({
+    code: v.code,
+    title: v.title,
+    scope: v.scope,
+    status: v.status,
+    discount_amount: money(v.discount_amount),
+  }));
   return order;
 };
 

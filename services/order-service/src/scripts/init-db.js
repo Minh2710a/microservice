@@ -65,6 +65,7 @@ const initDb = async () => {
           )),
         subtotal_amount NUMERIC(12, 2) NOT NULL CHECK (subtotal_amount >= 0),
         shipping_fee NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (shipping_fee >= 0),
+        discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
         total_amount NUMERIC(12, 2) NOT NULL CHECK (total_amount >= 0),
         tracking_number VARCHAR(100),
         carrier VARCHAR(100),
@@ -141,6 +142,79 @@ const initDb = async () => {
       CREATE INDEX IF NOT EXISTS idx_saga_logs_order ON order_saga_logs (order_id, created_at ASC);
     `);
     console.log('[Order Migration] "order_saga_logs" table ready');
+
+    // Upgrade existing sub_orders table if it was created before Feature 7
+    await pool.query(`
+      ALTER TABLE sub_orders
+      ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0);
+    `);
+
+    // Feature 7: Vouchers & Flash Coupons (platform-wide + per-seller, stackable)
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS vouchers (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        code VARCHAR(40) UNIQUE NOT NULL,
+        title VARCHAR(150) NOT NULL,
+        scope VARCHAR(20) NOT NULL CHECK (scope IN ('PLATFORM', 'SELLER')),
+        seller_id UUID,
+        seller_name VARCHAR(150),
+        discount_type VARCHAR(20) NOT NULL CHECK (discount_type IN ('PERCENT', 'FIXED_AMOUNT', 'FREE_SHIPPING')),
+        discount_value NUMERIC(12, 2) NOT NULL CHECK (discount_value > 0),
+        max_discount_amount NUMERIC(12, 2) CHECK (max_discount_amount IS NULL OR max_discount_amount > 0),
+        min_order_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (min_order_amount >= 0),
+        usage_limit INT NOT NULL CHECK (usage_limit > 0),
+        reserved_count INT NOT NULL DEFAULT 0 CHECK (reserved_count >= 0),
+        used_count INT NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+        per_user_limit INT NOT NULL DEFAULT 1 CHECK (per_user_limit > 0),
+        starts_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        expires_at TIMESTAMPTZ NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        is_flash_coupon BOOLEAN NOT NULL DEFAULT FALSE,
+        created_by UUID,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (reserved_count + used_count <= usage_limit)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_vouchers_active ON vouchers (is_active, scope, expires_at);
+      CREATE INDEX IF NOT EXISTS idx_vouchers_seller ON vouchers (seller_id) WHERE seller_id IS NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS voucher_redemptions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        voucher_id UUID NOT NULL REFERENCES vouchers(id) ON DELETE CASCADE,
+        order_id UUID NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL,
+        discount_amount NUMERIC(12, 2) NOT NULL CHECK (discount_amount >= 0),
+        status VARCHAR(20) NOT NULL DEFAULT 'RESERVED'
+          CHECK (status IN ('RESERVED', 'APPLIED', 'RELEASED')),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE (voucher_id, order_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_voucher_redemptions_user ON voucher_redemptions (voucher_id, user_id, status);
+      CREATE INDEX IF NOT EXISTS idx_voucher_redemptions_order ON voucher_redemptions (order_id);
+    `);
+    console.log('[Order Migration] "vouchers" + "voucher_redemptions" tables ready');
+
+    // Seed demo vouchers (matches the demo Apple seller UUID from inventory-service)
+    const SELLER_APPLE = '00000000-0000-4000-8000-0000000000a1';
+    const seedVouchers = [
+      ['WELCOME50K', 'Giảm 50.000đ đơn từ 200.000đ', 'PLATFORM', null, null, 'FIXED_AMOUNT', 50000, null, 200000, 500, 3, false],
+      ['FREESHIP', 'Miễn phí vận chuyển (tối đa 100.000đ)', 'PLATFORM', null, null, 'FREE_SHIPPING', 100000, 100000, 0, 500, 5, false],
+      ['FLASH50', 'Flash Coupon -50% (tối đa 500.000đ)', 'PLATFORM', null, null, 'PERCENT', 50, 500000, 100000, 5, 1, true],
+      ['APPLE10', 'Apple Store giảm 10% (tối đa 1.000.000đ)', 'SELLER', SELLER_APPLE, 'Apple Flagship Store', 'PERCENT', 10, 1000000, 5000000, 100, 2, false],
+    ];
+    for (const v of seedVouchers) {
+      await pool.query(
+        `INSERT INTO vouchers
+           (code, title, scope, seller_id, seller_name, discount_type, discount_value,
+            max_discount_amount, min_order_amount, usage_limit, per_user_limit, is_flash_coupon, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW() + INTERVAL '90 days')
+         ON CONFLICT (code) DO NOTHING`,
+        v
+      );
+    }
+    console.log(`[Order Migration] Seeded ${seedVouchers.length} demo vouchers (WELCOME50K, FREESHIP, FLASH50, APPLE10)`);
 
     process.exit(0);
   } catch (error) {

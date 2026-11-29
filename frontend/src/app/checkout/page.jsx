@@ -34,6 +34,7 @@ export default function CheckoutPage() {
   const [config, setConfig] = useState(null);
   const [skus, setSkus] = useState([]);
   const [addresses, setAddresses] = useState([]);
+  const [availableVouchers, setAvailableVouchers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
@@ -41,20 +42,29 @@ export default function CheckoutPage() {
   const [addressId, setAddressId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('mock');
 
+  // Vouchers
+  const [voucherCodes, setVoucherCodes] = useState([]);
+  const [voucherInput, setVoucherInput] = useState('');
+  const [voucherPreview, setVoucherPreview] = useState({ ok: true, applied: [], errors: [], total_discount: 0 });
+
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
 
-  // Idempotency-Key: one per "intent to buy". Same cart + address + payment => same key,
-  // so a double click / retry can never create a second order.
+  // Idempotency-Key: one per "intent to buy". Same cart + vouchers + address + payment => same key.
   const keyRef = useRef({ signature: '', key: '' });
   const [lastKey, setLastKey] = useState('');
 
   const [multiClick, setMultiClick] = useState(null);
   const [flash, setFlash] = useState({ running: false, count: 50, result: null });
+  const [flashCoupon, setFlashCoupon] = useState({ running: false, count: 20, result: null });
 
-  const loadStock = useCallback(async () => {
-    const { data } = await inventoryApi.get('/api/inventory/skus');
-    setSkus(data.skus || []);
+  const loadStockAndVouchers = useCallback(async () => {
+    const [inv, vRes] = await Promise.all([
+      inventoryApi.get('/api/inventory/skus'),
+      orderApi.get('/api/orders/vouchers/available').catch(() => ({ data: { vouchers: [] } })),
+    ]);
+    setSkus(inv.data.skus || []);
+    setAvailableVouchers(vRes.data.vouchers || []);
   }, []);
 
   useEffect(() => {
@@ -65,11 +75,13 @@ export default function CheckoutPage() {
       orderApi.get('/api/orders/config'),
       inventoryApi.get('/api/inventory/skus'),
       api.get('/api/auth/addresses'),
+      orderApi.get('/api/orders/vouchers/available').catch(() => ({ data: { vouchers: [] } })),
     ])
-      .then(([cfg, inv, addr]) => {
+      .then(([cfg, inv, addr, vRes]) => {
         if (cancelled) return;
         setConfig(cfg.data.config);
         setSkus(inv.data.skus || []);
+        setAvailableVouchers(vRes.data.vouchers || []);
         const list = addr.data.addresses || [];
         setAddresses(list);
         setAddressId((list.find((a) => a.is_default) || list[0] || {}).id || '');
@@ -95,13 +107,31 @@ export default function CheckoutPage() {
     [cart]
   );
 
+  // Live voucher preview whenever cart or selected voucher codes change
+  useEffect(() => {
+    if (!user || items.length === 0 || voucherCodes.length === 0) {
+      setVoucherPreview({ ok: true, applied: [], errors: [], total_discount: 0 });
+      return;
+    }
+    let cancelled = false;
+    orderApi
+      .post('/api/orders/vouchers/preview', { items, voucher_codes: voucherCodes })
+      .then(({ data }) => {
+        if (!cancelled && data.preview) setVoucherPreview(data.preview);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, items, voucherCodes]);
+
   // Same split + fee rule as the server (the server stays the authority on prices)
   const packages = useMemo(() => {
     const groups = new Map();
     for (const item of items) {
       const sku = skuById.get(item.sku_id);
       if (!sku) continue;
-      if (!groups.has(sku.seller_id)) groups.set(sku.seller_id, { seller_name: sku.seller_name, lines: [], subtotal: 0 });
+      if (!groups.has(sku.seller_id)) groups.set(sku.seller_id, { seller_id: sku.seller_id, seller_name: sku.seller_name, lines: [], subtotal: 0 });
       const group = groups.get(sku.seller_id);
       group.lines.push({ sku, quantity: item.quantity });
       group.subtotal += sku.unit_price * item.quantity;
@@ -114,15 +144,17 @@ export default function CheckoutPage() {
 
   const subtotal = packages.reduce((s, p) => s + p.subtotal, 0);
   const shipping = packages.reduce((s, p) => s + p.shipping, 0);
-  const total = subtotal + shipping;
+  const discount = voucherPreview.total_discount || 0;
+  const total = Math.max(0, subtotal + shipping - discount);
 
   const payload = useMemo(
     () => ({
       items,
+      voucher_codes: voucherCodes,
       payment_method: paymentMethod,
       shipping_address: address ? toSnapshot(address) : {},
     }),
-    [items, paymentMethod, address]
+    [items, voucherCodes, paymentMethod, address]
   );
 
   const keyFor = () => {
@@ -141,6 +173,20 @@ export default function CheckoutPage() {
       const next = Math.min(Math.max((prev[skuId] || 0) + delta, 0), max);
       return { ...prev, [skuId]: next };
     });
+
+  const toggleCode = (code) => {
+    const upper = code.trim().toUpperCase();
+    if (!upper) return;
+    setVoucherCodes((prev) => (prev.includes(upper) ? prev.filter((c) => c !== upper) : [...prev, upper]));
+  };
+
+  const addCodeFromInput = (e) => {
+    e.preventDefault();
+    const upper = voucherInput.trim().toUpperCase();
+    if (!upper) return;
+    if (!voucherCodes.includes(upper)) setVoucherCodes((prev) => [...prev, upper]);
+    setVoucherInput('');
+  };
 
   const checkoutRequest = (body, key) =>
     orderApi.post('/api/orders/checkout', body, { headers: { 'Idempotency-Key': key }, validateStatus: () => true });
@@ -166,13 +212,11 @@ export default function CheckoutPage() {
         return router.push(`/orders/${response.data.order.id}`);
       }
 
-      // A final "no" (out of stock, price changed...) must not be replayed for ever:
-      // the next attempt gets a fresh key. A transient failure keeps the key (safe retry).
       if (response.status < 500 && response.data?.code !== 'IDEMPOTENCY_IN_PROGRESS') {
         keyRef.current = { signature: '', key: '' };
       }
       setError(response.data?.message || 'Could not place the order.');
-      return loadStock().catch(() => {});
+      return loadStockAndVouchers().catch(() => {});
     } catch (err) {
       return setError(getErrorMessage(err));
     } finally {
@@ -198,7 +242,7 @@ export default function CheckoutPage() {
       inProgress: responses.filter((r) => r?.data?.code === 'IDEMPOTENCY_IN_PROGRESS').length,
       orderIds: [...orderIds],
     });
-    loadStock().catch(() => {});
+    loadStockAndVouchers().catch(() => {});
   };
 
   /** Flash sale demo: stock = 1, N customers click in the same millisecond => exactly ONE wins. */
@@ -214,6 +258,7 @@ export default function CheckoutPage() {
 
       const body = {
         items: [{ sku_id: flashSku.sku_id, quantity: 1 }],
+        voucher_codes: [],
         payment_method: paymentMethod || 'mock',
         shipping_address: toSnapshot(address),
       };
@@ -238,14 +283,59 @@ export default function CheckoutPage() {
           orderId: winner?.data?.order?.id,
         },
       }));
-      await loadStock();
+      await loadStockAndVouchers();
     } catch (err) {
       setFlash((f) => ({ ...f, running: false }));
       setError(getErrorMessage(err, 'Flash sale simulation failed.'));
     }
   };
 
+  /** Flash coupon demo: FLASH50 has 1 use left, N buyers race with plentiful stock => exactly ONE gets the coupon. */
+  const runFlashCoupon = async () => {
+    const plentifulSku = skus.find((s) => !s.is_flash_sale && s.available_stock >= flashCoupon.count && s.unit_price >= 100000) || skus.find((s) => !s.is_flash_sale && s.available_stock > 0);
+    if (!plentifulSku) return setError('No in-stock product found for the flash coupon test.');
+    if (!address) return setError('Choose a delivery address first.');
+
+    setError('');
+    setFlashCoupon((f) => ({ ...f, running: true, result: null }));
+    try {
+      await orderApi.post('/api/orders/vouchers/demo/reset', { code: 'FLASH50', remaining: 1 });
+
+      const body = {
+        items: [{ sku_id: plentifulSku.sku_id, quantity: 1 }],
+        voucher_codes: ['FLASH50'],
+        payment_method: paymentMethod || 'mock',
+        shipping_address: toSnapshot(address),
+      };
+      const started = performance.now();
+      const responses = await Promise.all(
+        Array.from({ length: flashCoupon.count }, () => checkoutRequest(body, newKey()).catch(() => null))
+      );
+      const elapsed = Math.round(performance.now() - started);
+
+      const count = (fn) => responses.filter((r) => r && fn(r)).length;
+      const winner = responses.find((r) => r?.status === 201);
+      setFlashCoupon((f) => ({
+        ...f,
+        running: false,
+        result: {
+          sent: responses.length,
+          success: count((r) => r.status === 201),
+          exhausted: count((r) => r.data?.code === 'VOUCHER_EXHAUSTED'),
+          other: count((r) => r.status !== 201 && r.data?.code !== 'VOUCHER_EXHAUSTED'),
+          elapsed,
+          orderId: winner?.data?.order?.id,
+        },
+      }));
+      await loadStockAndVouchers();
+    } catch (err) {
+      setFlashCoupon((f) => ({ ...f, running: false }));
+      setError(getErrorMessage(err, 'Flash coupon simulation failed. Did you run npm run order:init-db?'));
+    }
+  };
+
   const hasFlash = skus.some((s) => s.is_flash_sale);
+  const hasFlashVoucher = availableVouchers.some((v) => v.code === 'FLASH50' || v.is_flash_coupon);
 
   return (
     <PageShell active="checkout" breadcrumb="Checkout" title="Checkout">
@@ -339,6 +429,62 @@ export default function CheckoutPage() {
                 )}
               </section>
 
+              <section className={styles.card} aria-labelledby="vouchers-heading">
+                <h2 id="vouchers-heading">Vouchers &amp; promo codes</h2>
+                <p className={styles.hint}>Stack up to 1 platform voucher + 1 shop voucher per seller.</p>
+
+                <form onSubmit={addCodeFromInput} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <input
+                    type="text"
+                    placeholder="Enter code (e.g. WELCOME50K)"
+                    value={voucherInput}
+                    onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                    style={{ flex: 1, border: '1px solid #c6cccd', borderRadius: 6, padding: '8px 10px', fontSize: 13 }}
+                    aria-label="Voucher code"
+                  />
+                  <button type="submit" className={styles.btn}>Apply</button>
+                </form>
+
+                {availableVouchers.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                    {availableVouchers.map((v) => {
+                      const active = voucherCodes.includes(v.code);
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => toggleCode(v.code)}
+                          disabled={v.remaining_uses <= 0 && !active}
+                          className={`${styles.btn} ${active ? styles.btnPrimary : ''}`}
+                          style={{ padding: '6px 10px', fontSize: 12 }}
+                          title={`${v.title} · min ${formatVnd(v.min_order_amount)} · ${v.remaining_uses} left`}
+                        >
+                          {active ? '✓ ' : '+ '}{v.code}
+                          <span style={{ opacity: 0.75, marginLeft: 4 }}>({v.remaining_uses})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {voucherPreview.errors?.length > 0 && (
+                  <div className={`${styles.notice} ${styles.noticeError}`} role="alert">
+                    {voucherPreview.errors.map((e, idx) => (
+                      <div key={idx}>{e.message}</div>
+                    ))}
+                  </div>
+                )}
+                {voucherPreview.applied?.length > 0 && (
+                  <div className={`${styles.notice} ${styles.noticeSuccess}`}>
+                    {voucherPreview.applied.map((a) => (
+                      <div key={a.code}>
+                        <strong>{a.code}</strong>: −{formatVnd(a.discount_amount)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               <section className={styles.card} aria-labelledby="summary-heading">
                 <h2 id="summary-heading">Order summary</h2>
 
@@ -360,6 +506,13 @@ export default function CheckoutPage() {
                       </div>
                     </div>
                   ))
+                )}
+
+                {discount > 0 && (
+                  <div className={styles.summaryRow} style={{ color: '#25603a', fontWeight: 600 }}>
+                    <span>Voucher discount</span>
+                    <span>−{formatVnd(discount)}</span>
+                  </div>
                 )}
 
                 <div className={`${styles.summaryRow} ${styles.summaryTotal}`}>
@@ -392,7 +545,7 @@ export default function CheckoutPage() {
                   {placing ? 'Placing order…' : `Place order · ${formatVnd(total)}`}
                 </button>
                 <p className={styles.hint}>
-                  Your items are reserved for {Math.round((config?.reservation_ttl_seconds || 900) / 60)} minutes while you pay.
+                  Your items &amp; vouchers are reserved for {Math.round((config?.reservation_ttl_seconds || 900) / 60)} minutes while you pay.
                 </p>
               </section>
             </div>
@@ -460,11 +613,38 @@ export default function CheckoutPage() {
                   )}
                 </div>
               )}
-              {flash.result?.success === 1 && (
-                <p className={styles.hint} style={{ marginTop: 10 }}>
-                  The winner now holds the item for {Math.round((config?.reservation_ttl_seconds || 900) / 60)} minutes.
-                  Cancel or expire that order and the unit becomes available again.
-                </p>
+
+              <h3 style={{ marginTop: 22, fontSize: 14 }}>3 · Flash coupon — one FLASH50 use left, many buyers</h3>
+              <p className={styles.hint}>
+                Resets <code>FLASH50</code> to <strong>1 remaining use</strong>, then fires concurrent checkouts. Redis Lua
+                <code>claimVouchers</code> lets exactly one buyer apply the coupon and automatically releases stock for losers.
+              </p>
+              <div className={styles.btnRow} style={{ alignItems: 'center' }}>
+                <label className={styles.hint} htmlFor="flash-coupon-count">Concurrent buyers</label>
+                <input
+                  id="flash-coupon-count"
+                  type="number"
+                  min={2}
+                  max={50}
+                  value={flashCoupon.count}
+                  onChange={(e) => setFlashCoupon((f) => ({ ...f, count: Math.min(50, Math.max(2, Number(e.target.value) || 2)) }))}
+                  style={{ width: 80, padding: '8px 10px', border: '1px solid #c6cccd', borderRadius: 6 }}
+                />
+                <button type="button" className={styles.btn} onClick={runFlashCoupon} disabled={flashCoupon.running || !hasFlashVoucher || !address}>
+                  {flashCoupon.running ? 'Firing…' : 'Run flash coupon'}
+                </button>
+              </div>
+              {flashCoupon.result && (
+                <div className={styles.simResult}>
+                  <div className={styles.simStat}><strong>{flashCoupon.result.sent}</strong><span>requests</span></div>
+                  <div className={styles.simStat}><strong style={{ color: '#25603a' }}>{flashCoupon.result.success}</strong><span>got FLASH50 (201)</span></div>
+                  <div className={styles.simStat}><strong style={{ color: '#a12622' }}>{flashCoupon.result.exhausted}</strong><span>exhausted (409)</span></div>
+                  <div className={styles.simStat}><strong>{flashCoupon.result.other}</strong><span>other</span></div>
+                  <div className={styles.simStat}><strong>{flashCoupon.result.elapsed} ms</strong><span>total time</span></div>
+                  {flashCoupon.result.orderId && (
+                    <Link className={styles.btn} href={`/orders/${flashCoupon.result.orderId}`}>Open the winning order →</Link>
+                  )}
+                </div>
               )}
             </section>
           )}
