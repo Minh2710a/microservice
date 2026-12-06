@@ -1,0 +1,1829 @@
+\documentclass[12pt,a4paper]{article}
+
+% --- Encoding & Vietnamese Language Support (pdfLaTeX / Overleaf compatible) ---
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+
+% --- Page Layout & Typography ---
+\usepackage[a4paper, top=2.0cm, bottom=2.0cm, left=2.0cm, right=2.0cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{parskip}
+\usepackage{graphicx}
+\PassOptionsToPackage{obeyspaces}{url}
+\usepackage{xurl}
+
+% --- Math, Tables, Colors & Callouts ---
+\usepackage{amsmath, amssymb}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage[table]{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+
+% --- Code Listings (ASCII-safe for pdfLaTeX) ---
+\usepackage{listings}
+
+% --- Diagrams (TikZ) ---
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds}
+
+% --- Headers, Footers, Headings & Hyperlinks ---
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[unicode=true, colorlinks=true, linkcolor=amzNavy, urlcolor=amzBlue, citecolor=amzNavy]{hyperref}
+
+% --- Prevent text overflow across paragraphs and table cells ---
+\sloppy
+\emergencystretch=3em
+\def\UrlFont{\ttfamily\footnotesize}
+\newcommand{\code}[1]{\texttt{\footnotesize #1}}
+\DeclareUrlCommand\tcode{\def\UrlFont{\ttfamily\footnotesize}}
+
+% --- Color Palette ---
+\definecolor{amzNavy}{HTML}{131921}
+\definecolor{amzDark}{HTML}{232F3E}
+\definecolor{amzBlue}{HTML}{007185}
+\definecolor{amzLightBg}{HTML}{F2F4F7}
+\definecolor{amzBorder}{HTML}{C8CED3}
+\definecolor{codeBg}{HTML}{F4F6F8}
+\definecolor{codeKw}{HTML}{0B5394}
+\definecolor{codeStr}{HTML}{2E7D32}
+\definecolor{codeCmt}{HTML}{6A737D}
+
+% --- Listings Style ---
+\lstdefinelanguage{Lua}{
+  morekeywords={local,if,then,else,elseif,end,return,and,or,not,for,do,while,function,nil,true,false},
+  sensitive=true,
+  morecomment=[l]{--},
+  morestring=[b]',
+  morestring=[b]"
+}
+
+\lstset{
+  backgroundcolor=\color{codeBg},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  frame=single,
+  rulecolor=\color{amzBorder},
+  numbers=left,
+  numberstyle=\tiny\color{codeCmt},
+  numbersep=6pt,
+  keywordstyle=\color{codeKw}\bfseries,
+  stringstyle=\color{codeStr},
+  commentstyle=\color{codeCmt}\itshape,
+  tabsize=2,
+  showstringspaces=false,
+  xleftmargin=12pt,
+  framexleftmargin=8pt
+}
+
+% --- Section Formatting ---
+\titleformat{\section}
+  {\Large\bfseries\color{amzNavy}}
+  {\thesection.}{0.5em}{}
+
+\titleformat{\subsection}
+  {\large\bfseries\color{amzDark}}
+  {\thesubsection}{0.5em}{}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{amzBlue}}
+  {\thesubsubsection}{0.5em}{}
+
+% --- Header & Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{codeCmt}Amazon Clone Microservices --- Báo cáo Kỹ thuật Chi tiết}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% --- Table Column Types & Full Grid Styling ---
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{document}
+
+% ============================================================================
+% TITLE PAGE
+% ============================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{1.6cm}
+  {\large\bfseries\color{amzNavy} BÁO CÁO KỸ THUẬT CHI TIẾT HỆ THỐNG}\\[0.35cm]
+  {\LARGE\bfseries\color{amzDark} AMAZON CLONE MICROSERVICES}\\[0.45cm]
+  {\normalsize\color{amzBlue} Kiến trúc, Cơ sở dữ liệu, API, Frontend \& Cơ chế vận hành}\\[0.15cm]
+  {\normalsize\color{amzBlue} Các feature 1, 5, 6, 7, 8 và 9}\\[1.2cm]
+
+  \begin{tcolorbox}[colback=amzLightBg, colframe=amzBorder, arc=4pt, width=0.95\linewidth]
+    \small
+    \textbf{Phạm vi báo cáo:}
+    \begin{itemize}[leftmargin=1.2em, itemsep=3pt]
+      \item \textbf{Feature 1:} Auth, User \& Bảo mật (\tcode{auth-service})
+      \item \textbf{Feature 5:} Đặt hàng, Tồn kho \& Thanh toán (\tcode{inventory-service} \& \tcode{order-service})
+      \item \textbf{Feature 6:} Đánh giá, Hỏi đáp (Q\&A) \& Seller Central (\tcode{review-service}, \tcode{order-service}, \tcode{inventory-service})
+      \item \textbf{Feature 7:} Hệ thống Mã giảm giá, Voucher \& Flash Coupon (mở rộng \tcode{order-service})
+      \item \textbf{Feature 8:} Quy trình Trả hàng, Hoàn tiền \& Khiếu nại A-to-Z Guarantee (mở rộng \tcode{order-service} \& \tcode{inventory-service})
+      \item \textbf{Feature 9:} Trung tâm Thông báo Thời gian thực (SSE) \& Theo dõi Có hàng lại (\tcode{notification-service})
+    \end{itemize}
+  \end{tcolorbox}
+
+  \vspace{1.0cm}
+  \small
+  \begin{tabular}{|L{3.8cm}|L{11.6cm}|}
+    \hline
+    \rowcolor{amzLightBg} \textbf{Thành phần} & \textbf{Công nghệ sử dụng} \\
+    \hline
+    \textbf{Frontend Stack} & Next.js 16 (App Router), React, Axios, CSS Modules \\
+    \hline
+    \textbf{Backend Stack} & Node.js 20+, Express.js, REST API, gRPC (Protobuf), SSE \\
+    \hline
+    \textbf{Data \& Cloud} & NeonDB (PostgreSQL), MongoDB Atlas, Upstash Redis (Lua Scripts) \\
+    \hline
+    \textbf{Messaging \& Media} & RabbitMQ (CloudAMQP / DLX), HTTP Internal Fallback, Cloudflare R2 \\
+    \hline
+    \textbf{Payment Gateways} & Mock Demo Gateway, Stripe Checkout (HMAC-SHA256), VNPay v2.1.0 \\
+    \hline
+  \end{tabular}
+
+  \vfill
+  {\normalsize\color{codeCmt} Tài liệu được tổng hợp đối chiếu trực tiếp từ mã nguồn thực tế của dự án.}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+% SECTION 1: SYSTEM ARCHITECTURE OVERVIEW
+% ============================================================================
+\section{Tổng quan Kiến trúc Hệ thống}
+
+Hệ thống Amazon Clone được xây dựng theo kiến trúc \textbf{Microservices} chạy native trên Node.js (không phụ thuộc Docker), gồm 1 ứng dụng Frontend (Next.js App Router) và 5 dịch vụ Backend độc lập theo mô hình \textit{Database-per-Service}.
+
+{\footnotesize
+\begin{longtable}{|L{3.0cm}|C{1.2cm}|C{1.2cm}|L{3.2cm}|L{6.8cm}|}
+  \caption{Tổng hợp các Microservices và tầng lưu trữ trong hệ thống} \\
+  \hline
+  \rowcolor{amzLightBg}
+  \textbf{Service} & \textbf{HTTP} & \textbf{gRPC} & \textbf{Lưu trữ chính} & \textbf{Trách nhiệm cốt lõi} \\
+  \hline
+  \endfirsthead
+  \multicolumn{5}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg}
+  \textbf{Service} & \textbf{HTTP} & \textbf{gRPC} & \textbf{Lưu trữ chính} & \textbf{Trách nhiệm cốt lõi} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{frontend} & \tcode{3000} & --- & RAM + Cookies & Giao diện Customer, Seller Central, Admin Panel, SSE Notification Bell \\
+  \hline
+  \tcode{auth-service} & \tcode{4001} & --- & NeonDB + Redis & Xác thực JWT, Rotation, Multi-device Session, Rate Limit, Sổ địa chỉ, RBAC \\
+  \hline
+  \tcode{inventory-service} & \tcode{4004} & \tcode{50054} & NeonDB + Redis + MQ & Tồn kho SKU, Flash Sale Lua, Reservation 15p, ReturnStock, Low/Back-in-Stock \\
+  \hline
+  \tcode{order-service} & \tcode{4005} & \tcode{50055} & NeonDB + Redis + MQ & Idempotency, Saga, Order Splitting, Payment, State Machine, Voucher, Returns/A-to-Z \\
+  \hline
+  \tcode{review-service} & \tcode{4006} & --- & MongoDB + Redis + R2 & Review Verified Purchase, Điểm trọng số, Helpful/HLL, Q\&A, Upload ảnh R2 \\
+  \hline
+  \tcode{notification-service} & \tcode{4007} & --- & NeonDB + MQ & SSE Hub thời gian thực, Hộp thư thông báo, Deduplication, Back-in-Stock Watchlist \\
+\end{longtable}
+}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.7cm and 0.65cm,
+    box/.style={rectangle, draw=amzDark, fill=amzLightBg, rounded corners=3pt, minimum width=2.8cm, minimum height=0.95cm, align=center, font=\footnotesize},
+    db/.style={cylinder, shape border rotate=90, draw=amzBlue, fill=white, aspect=0.22, minimum width=2.5cm, minimum height=0.85cm, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=amzDark},
+    darr/.style={-{Stealth[length=2.2mm]}, dashed, color=amzBlue}
+  ]
+    \node[box, fill=amzBlue!12, minimum width=14.6cm] (fe) {\textbf{Next.js 16 Frontend (:3000)} --- \code{/signin}, \code{/account}, \code{/checkout}, \code{/orders}, \code{/products/[spuId]}, \code{/seller}, SSE Bell};
+
+    \node[box, below=0.95cm of fe, xshift=-5.6cm] (auth) {\textbf{auth-service}\\ \scriptsize REST :4001};
+    \node[box, right=0.55cm of auth] (inv) {\textbf{inventory-service}\\ \scriptsize REST :4004 | gRPC :50054};
+    \node[box, right=0.55cm of inv] (ord) {\textbf{order-service}\\ \scriptsize REST :4005 | gRPC :50055};
+    \node[box, right=0.55cm of ord] (rev) {\textbf{review-service}\\ \scriptsize REST :4006};
+    \node[box, below=0.9cm of rev] (notif) {\textbf{notification-service}\\ \scriptsize REST/SSE :4007};
+
+    \node[db, below=1.0cm of auth, xshift=0.9cm] (neon) {\textbf{NeonDB}\\PostgreSQL};
+    \node[db, right=0.85cm of neon] (redis) {\textbf{Upstash Redis}\\Lua / ZSET / SET};
+    \node[db, right=0.85cm of redis] (mq) {\textbf{RabbitMQ}\\DLX \& Events};
+    \node[db, below=0.9cm of notif] (mongo) {\textbf{MongoDB Atlas}\\+ Cloudflare R2};
+
+    \draw[arr] (fe.south -| auth.north) -- (auth.north);
+    \draw[arr] (fe.south -| inv.north) -- (inv.north);
+    \draw[arr] (fe.south -| ord.north) -- (ord.north);
+    \draw[arr] (fe.south -| rev.north) -- (rev.north);
+    \draw[darr] (notif.east) -- ++(0.45,0) |- node[pos=0.25, right, font=\tiny] {SSE} (fe.east);
+
+    \draw[arr] (ord.west) -- node[above, font=\tiny] {gRPC} (inv.east);
+    \draw[arr] (rev.west) -- node[above, font=\tiny] {gRPC} (ord.east);
+
+    \draw[arr] (auth.south) -- (neon.north);
+    \draw[arr] (inv.south) -- (neon.north east);
+    \draw[arr] (inv.south) -- (redis.north west);
+    \draw[arr] (ord.south) -- (redis.north);
+    \draw[arr] (ord.south) -- (mq.north);
+    \draw[arr] (rev.south) -- (mongo.north);
+    \draw[darr] (mq.east) -- (notif.west);
+  \end{tikzpicture}%
+  }
+  \caption{Sơ đồ kiến trúc tổng thể Microservices của hệ thống Amazon Clone}
+\end{figure}
+
+% ============================================================================
+% SECTION 2: FEATURE 1 - AUTH, USER & SECURITY
+% ============================================================================
+\newpage
+\section{Feature 1: Auth, User \& Bảo mật}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Dịch vụ:} \tcode{services/auth-service} chạy trên cổng HTTP \tcode{4001}.
+  \item \textbf{Lưu trữ:} NeonDB PostgreSQL (dữ liệu bền vững) + Upstash Redis kèm 3 Lua Scripts nguyên tử.
+  \item \textbf{Phạm vi:} Đăng ký/đăng nhập, Refresh Token Rotation \& Reuse Detection, quản lý phiên đa thiết bị, Rate Limiting Sliding Window Log, sổ địa chỉ nhận hàng và phân quyền RBAC (\tcode{customer}, \tcode{seller}, \tcode{admin}).
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (Database \& Redis Design)}
+
+\subsubsection{NeonDB PostgreSQL (Auth Service)}
+Script khởi tạo tại \tcode{services/auth-service/src/scripts/init-db.js} (kích hoạt extension \tcode{pgcrypto}):
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{users} (\code{auth-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính định danh người dùng \\
+  \hline
+  \tcode{full_name} & \tcode{VARCHAR(255)} & \tcode{NOT NULL} & Họ và tên hiển thị \\
+  \hline
+  \tcode{email} & \tcode{VARCHAR(255)} & \tcode{UNIQUE NOT NULL} & Địa chỉ email đăng nhập \\
+  \hline
+  \tcode{password_hash} & \tcode{VARCHAR(255)} & \tcode{NOT NULL} & Mật khẩu băm \tcode{bcrypt} (10 rounds) \\
+  \hline
+  \tcode{role} & \tcode{VARCHAR(50)} & \tcode{DEFAULT 'customer'}, \tcode{CHECK IN ('customer','seller','admin')} & Vai trò phân quyền RBAC \\
+  \hline
+  \tcode{created_at} & \tcode{TIMESTAMPTZ} & \tcode{DEFAULT CURRENT_TIMESTAMP} & Thời điểm tạo tài khoản \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_users_email ON users (email)}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{addresses} (\code{auth-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính địa chỉ \\
+  \hline
+  \tcode{user_id} & \tcode{UUID} & \tcode{NOT NULL FK users(id) ON DELETE CASCADE} & Chủ sở hữu địa chỉ \\
+  \hline
+  \tcode{label} & \tcode{VARCHAR(20)} & \tcode{NOT NULL DEFAULT 'home'}, \tcode{CHECK IN ('home','company','other')} & Nhãn phân loại địa chỉ \\
+  \hline
+  \tcode{recipient_name} & \tcode{VARCHAR(255)} & \tcode{NOT NULL} & Tên người nhận hàng \\
+  \hline
+  \tcode{phone} & \tcode{VARCHAR(30)} & \tcode{NOT NULL} & Số điện thoại nhận hàng \\
+  \hline
+  \tcode{address_line} & \tcode{VARCHAR(255)} & \tcode{NOT NULL} & Số nhà, tên đường \\
+  \hline
+  \tcode{ward} & \tcode{VARCHAR(100)} & Nullable & Phường / Xã \\
+  \hline
+  \tcode{district} & \tcode{VARCHAR(100)} & Nullable & Quận / Huyện \\
+  \hline
+  \tcode{city} & \tcode{VARCHAR(100)} & \tcode{NOT NULL} & Tỉnh / Thành phố \\
+  \hline
+  \tcode{postal_code} & \tcode{VARCHAR(20)} & Nullable & Mã bưu chính \\
+  \hline
+  \tcode{country} & \tcode{VARCHAR(100)} & \tcode{NOT NULL DEFAULT 'Vietnam'} & Quốc gia \\
+  \hline
+  \tcode{is_default} & \tcode{BOOLEAN} & \tcode{NOT NULL DEFAULT FALSE} & Cờ địa chỉ mặc định \\
+  \hline
+  \tcode{created_at} / \tcode{updated_at} & \tcode{TIMESTAMPTZ} & \tcode{DEFAULT CURRENT_TIMESTAMP} & Thời điểm tạo / cập nhật \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_addresses_user (user_id)}; \textbf{Partial Unique Index} \tcode{uq_addresses_one_default ON addresses (user_id) WHERE is_default} (mỗi user tối đa 1 địa chỉ mặc định).} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{seller\_applications} (\code{auth-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính hồ sơ \\
+  \hline
+  \tcode{user_id} & \tcode{UUID} & \tcode{NOT NULL FK users(id) ON DELETE CASCADE} & Tài khoản nộp đơn \\
+  \hline
+  \tcode{shop_name} & \tcode{VARCHAR(150)} & \tcode{NOT NULL} & Tên cửa hàng đăng ký \\
+  \hline
+  \tcode{description} & \tcode{TEXT} & \tcode{NOT NULL} & Mô tả ngành hàng kinh doanh \\
+  \hline
+  \tcode{phone} & \tcode{VARCHAR(30)} & \tcode{NOT NULL} & SĐT liên hệ cửa hàng \\
+  \hline
+  \tcode{business_address} & \tcode{VARCHAR(255)} & \tcode{NOT NULL} & Địa chỉ kho / kinh doanh \\
+  \hline
+  \tcode{tax_code} & \tcode{VARCHAR(50)} & Nullable & Mã số thuế (tùy chọn) \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(20)} & \tcode{NOT NULL DEFAULT 'pending'}, \tcode{CHECK IN ('pending','approved','rejected')} & Trạng thái xét duyệt \\
+  \hline
+  \tcode{review_note} & \tcode{TEXT} & Nullable & Ghi chú duyệt / lý do từ chối \\
+  \hline
+  \tcode{reviewed_by} & \tcode{UUID} & \tcode{FK users(id) ON DELETE SET NULL} & Admin thực hiện xét duyệt \\
+  \hline
+  \tcode{reviewed_at} & \tcode{TIMESTAMPTZ} & Nullable & Thời điểm xét duyệt \\
+  \hline
+  \tcode{created_at} & \tcode{TIMESTAMPTZ} & \tcode{DEFAULT CURRENT_TIMESTAMP} & Thời điểm nộp đơn \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_seller_applications_user (user_id)}; \tcode{idx_seller_applications_status (status, created_at)}; \textbf{Partial Unique Index} \tcode{uq_seller_applications_one_pending ON (user_id) WHERE status = 'pending'}.} \\
+\end{longtable}
+}
+
+\subsubsection{Upstash Redis \& Lua Scripts}
+{\footnotesize
+\begin{longtable}{|L{4.5cm}|C{1.6cm}|C{2.0cm}|L{7.4cm}|}
+  \caption{Cấu trúc khóa Redis của \code{auth-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{auth:sessions:<userId>} & \tcode{SET} & 7 ngày (604800s) & Tập hợp các \tcode{sid} đang hoạt động của người dùng \\
+  \hline
+  \tcode{auth:session:<userId>:<sid>} & \tcode{HASH} & 7 ngày (604800s) & Trạng thái thiết bị: \tcode{jti}, \tcode{prev_jti}, \tcode{rotated_at}, \tcode{ip}, \tcode{user_agent}, \tcode{created_at}, \tcode{last_active} \\
+  \hline
+  \tcode{rl:<name>:<identifier>} & \tcode{ZSET} & \tcode{windowMs} & Nhật ký dấu thời gian cho thuật toán Sliding Window Log \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Khởi tạo Express (\tcode{src/index.js}):} Bật CORS \tcode{credentials: true} cho \tcode{CLIENT_URL}, gắn \tcode{cookieParser()}, hỗ trợ \tcode{TRUST_PROXY} để đọc IP thật sau reverse proxy.
+  \item \textbf{Cấp phát Dual-Token (\tcode{src/utils/tokens.js}, \tcode{cookies.js}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \textit{Access Token (15 phút):} Payload \tcode{{ userId, email, name, role, sid }}, trả trong JSON để lưu trên RAM trình duyệt.
+      \item \textit{Refresh Token (7 ngày):} Payload \tcode{{ userId, sid, jti }}, cấp qua cookie \tcode{refreshToken} (\tcode{httpOnly: true}, chống XSS).
+      \item \textit{Indicator Cookie:} \tcode{auth_session='1'} (\tcode{httpOnly: false}) báo hiệu trạng thái phiên cho Next.js Middleware và \tcode{AuthContext}.
+    \end{itemize}
+  \item \textbf{Middleware \tcode{verifyAccessToken} (\tcode{auth.middleware.js}):} Xác thực header \tcode{Authorization: Bearer}, gán \tcode{req.user}, phân biệt \tcode{TOKEN_EXPIRED} và \tcode{INVALID_TOKEN}.
+  \item \textbf{Middleware \tcode{requireActiveSession} (\tcode{rbac.middleware.js}):} Kiểm tra \tcode{sessionExists(userId, sid)} trên Redis; trả \tcode{401 SESSION_REVOKED} nếu bị thu hồi hoặc \tcode{503} nếu Redis lỗi.
+  \item \textbf{Middleware \tcode{requireRole} (\tcode{rbac.middleware.js}):} Đọc \tcode{req.user.role}; khi bật \tcode{{ fresh: true }} (toàn bộ API Admin) sẽ truy vấn trực tiếp NeonDB để chống độ trễ quyền 15 phút.
+  \item \textbf{Middleware \tcode{rateLimit} (\tcode{rateLimit.middleware.js}):} Chạy Lua \tcode{slidingWindowLimit}, gắn header \tcode{X-RateLimit-Limit}/\tcode{Remaining}, trả \tcode{429} kèm \tcode{Retry-After}, hoạt động \textit{Fail-Open} khi Redis lỗi.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{4.8cm}|L{4.0cm}|L{5.5cm}|}
+  \caption{Toàn bộ 20 API Endpoints của \code{auth-service} (Port 4001)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Middleware / Limit} & \textbf{Chức năng chính} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Middleware / Limit} & \textbf{Chức năng chính} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{GET} & \tcode{/health} & Public & Trạng thái sống của \tcode{auth-service} \\
+  \hline
+  \tcode{GET} & \tcode{/api/auth/health} & Public & Kiểm tra kết nối NeonDB \& Redis \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/signup} & \tcode{signupLimiter} (5/60s/IP) & Đăng ký tài khoản (\tcode{bcrypt} 10 rounds, role \tcode{customer}) \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/signin} & \tcode{signinIpLimiter}, \tcode{signinAccountLimiter} (5/60s) & Xác thực, tạo phiên Redis, cấp JWT + Cookies \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/signout} & Public (verify cookie) & Thu hồi phiên thiết bị hiện tại, xóa Cookies \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/refresh} & \tcode{refreshLimiter} (30/60s/IP) & Xoay vòng Refresh Token qua Lua Script \\
+  \hline
+  \tcode{GET} & \tcode{/api/auth/me} & \tcode{verifyAccessToken} & Lấy thông tin user mới nhất từ NeonDB \\
+  \hline
+  \tcode{GET} & \tcode{/api/auth/sessions} & \tcode{verifyAccessToken}, \tcode{requireActiveSession} & Cập nhật \tcode{last_active} và liệt kê thiết bị \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/sessions/logout-others} & \tcode{verifyAccessToken}, \tcode{requireActiveSession} & Đăng xuất tất cả thiết bị khác \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/auth/sessions/:sid} & \tcode{verifyAccessToken}, \tcode{requireActiveSession} & Đăng xuất từ xa 1 thiết bị theo \tcode{sid} \\
+  \hline
+  \tcode{GET} & \tcode{/api/auth/addresses} & \tcode{verifyAccessToken} & Lấy sổ địa chỉ (địa chỉ mặc định lên đầu) \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/addresses} & \tcode{verifyAccessToken}, \tcode{userWriteLimiter} (30/60s) & Thêm địa chỉ (tối đa 10, khóa dòng user) \\
+  \hline
+  \tcode{PUT} & \tcode{/api/auth/addresses/:id} & \tcode{verifyAccessToken}, \tcode{userWriteLimiter} & Cập nhật thông tin địa chỉ \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/addresses/:id/default} & \tcode{verifyAccessToken}, \tcode{userWriteLimiter} & Đặt làm địa chỉ mặc định \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/auth/addresses/:id} & \tcode{verifyAccessToken}, \tcode{userWriteLimiter} & Xóa địa chỉ (tự đôn địa chỉ kế nếu xóa mặc định) \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/seller/apply} & \tcode{verifyAccessToken}, \tcode{sellerApplyLimiter} (5/60s) & Customer nộp hồ sơ đăng ký Seller \\
+  \hline
+  \tcode{GET} & \tcode{/api/auth/seller/application} & \tcode{verifyAccessToken} & Xem trạng thái đơn đăng ký Seller mới nhất \\
+  \hline
+  \tcode{GET} & \tcode{/api/auth/admin/seller-applications} & \tcode{verifyAccessToken}, \tcode{requireRole('admin', fresh)} & Admin xem danh sách đơn theo trạng thái \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/admin/seller-applications/:id/approve} & \tcode{verifyAccessToken}, \tcode{requireRole('admin', fresh)}, \tcode{userWriteLimiter} & Admin duyệt đơn và nâng \tcode{role = 'seller'} \\
+  \hline
+  \tcode{POST} & \tcode{/api/auth/admin/seller-applications/:id/reject} & \tcode{verifyAccessToken}, \tcode{requireRole('admin', fresh)}, \tcode{userWriteLimiter} & Admin từ chối đơn (bắt buộc ghi chú $\ge 3$ ký tự) \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Axios Client (\tcode{frontend/src/lib/axios.js}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Lưu \tcode{currentAccessToken} trong biến module RAM (không dùng \tcode{localStorage} để tránh XSS).
+      \item Xuất factory \tcode{createApiClient(baseURL)} tự động gắn header \tcode{Authorization: Bearer}.
+      \item Khi gặp \tcode{401}, gọi \tcode{refreshSession()} theo cơ chế \textbf{Single-Flight} (dùng chung 1 \tcode{refreshPromise}).
+      \item Khi gặp \tcode{409 REFRESH_IN_PROGRESS}, tự đợi \tcode{500ms} rồi retry 1 lần; chỉ phát \tcode{auth:session_expired} khi gặp \tcode{401}/\tcode{404}.
+    \end{itemize}
+  \item \textbf{Global Auth State (\tcode{src/context/AuthContext.jsx}):} Quản lý \tcode{{ user, accessToken, loading, isAuthenticated }}; khi F5 trang chỉ gọi \tcode{refreshSession()} nếu có cookie \tcode{auth_session=1}.
+  \item \textbf{Route Protection (\tcode{src/middleware.js}):} Chặn truy cập chưa đăng nhập vào \tcode{/orders/*}, \tcode{/checkout/*}, \tcode{/account/*}, \tcode{/seller/*} và chuyển hướng về \tcode{/signin?redirect=...}.
+  \item \textbf{Trang \tcode{/signin} \& \tcode{/signup}:} Kiểm tra input phía client, lọc allowlist đường dẫn \tcode{redirect} chống Open Redirect; đăng ký xong tự động gọi \tcode{signin()}.
+  \item \textbf{Trang \tcode{/account}:} Gom 4 bảng điều khiển: \tcode{SessionsPanel.jsx} (huy hiệu \textit{This device}, đăng xuất từng máy/máy khác), \tcode{AddressesPanel.jsx} (CRUD địa chỉ, hiển thị \tcode{fieldErrors}), \tcode{SellerPanel.jsx} (nộp đơn Seller, tự gọi \tcode{checkAuth()} khi được duyệt) và \tcode{AdminSellerReview.jsx}.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 1.1: Refresh Token Rotation \& Reuse Detection}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item Client gửi \tcode{POST /api/auth/refresh} kèm cookie \tcode{refreshToken} chứa \tcode{{ userId, sid, jti }}.
+  \item Backend xác thực chữ ký JWT Refresh Token, sinh \tcode{newJti} mới và gọi Lua Script \tcode{rotateSession} trên Upstash Redis.
+  \item \textbf{Nhánh \code{NO\_SESSION}:} Key không tồn tại $\rightarrow$ xóa cookies và trả \tcode{401 Unauthorized}.
+  \item \textbf{Nhánh \tcode{OK}:} \tcode{jti} khớp hiện tại $\rightarrow$ đẩy \tcode{jti} cũ sang \tcode{prev_jti}, ghi \tcode{newJti}, gia hạn TTL 7 ngày, đọc user mới nhất từ NeonDB và trả cặp token mới.
+  \item \textbf{Nhánh \tcode{RACE}:} Khớp \tcode{prev_jti} trong cửa sổ \tcode{graceMs = 10.000ms} (2 tab refresh song song) $\rightarrow$ trả \tcode{409 REFRESH_IN_PROGRESS} và \textit{giữ nguyên cookie} để tab 2 retry sau \tcode{500ms}.
+  \item \textbf{Nhánh \tcode{REUSE}:} Token cũ ngoài cửa sổ 10s $\rightarrow$ phát hiện đánh cắp $\rightarrow$ gọi \tcode{revokeAllSessions(userId)} xóa sạch mọi thiết bị trên Redis, xóa cookies và trả \tcode{401 TOKEN_REUSE_DETECTED}.
+\end{enumerate}
+
+\begin{lstlisting}[language=Lua, caption={Lua Script rotateSession (services/auth-service/src/config/redis.js)}]
+local exists = redis.call('EXISTS', KEYS[1])
+if exists == 0 then return 'NO_SESSION' end
+
+local current = redis.call('HGET', KEYS[1], 'jti')
+if current == ARGV[1] then
+  redis.call('HSET', KEYS[1], 'prev_jti', current, 'jti', ARGV[2],
+    'rotated_at', ARGV[3], 'last_active', ARGV[3], 'ip', ARGV[6], 'user_agent', ARGV[7])
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[5]))
+  return 'OK'
+end
+
+local prev = redis.call('HGET', KEYS[1], 'prev_jti')
+local rotatedAt = tonumber(redis.call('HGET', KEYS[1], 'rotated_at') or '0')
+if prev == ARGV[1] and (tonumber(ARGV[3]) - rotatedAt) <= tonumber(ARGV[4]) then
+  return 'RACE'
+end
+return 'REUSE'
+\end{lstlisting}
+
+\subsubsection{Sub-feature 1.2: Quản lý Phiên đăng nhập Đa thiết bị}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Đăng nhập (\tcode{createSession}):} Chạy \tcode{redis.multi()} ghi đồng thời Hash \tcode{auth:session:<uid>:<sid>} và thêm \tcode{sid} vào Set \tcode{auth:sessions:<uid>} (TTL 7 ngày).
+  \item \textbf{Cập nhật hoạt động:} Khi gọi \tcode{GET /api/auth/sessions}, chạy Lua \tcode{touchSession} kiểm tra \tcode{EXISTS == 1} trước khi cập nhật \tcode{last_active} (tránh làm sống lại phiên đã hết hạn).
+  \item \textbf{Liệt kê \& Dọn rác:} Gọi \tcode{SMEMBERS} + \tcode{pipeline().hgetall()} trong 1 vòng mạng; tự động \tcode{SREM} các \tcode{sid} hết hạn (\textit{Lazy Cleanup}); bóc tách tên trình duyệt/OS bằng \tcode{utils/userAgent.js}.
+  \item \textbf{Thu hồi phiên:} \tcode{DELETE /sessions/:sid} xóa 1 thiết bị (chặn tự xóa \tcode{currentSid}); \tcode{POST /sessions/logout-others} xóa toàn bộ \tcode{sid !== keepSid} trong 1 \tcode{MULTI}.
+\end{enumerate}
+
+\subsubsection{Sub-feature 1.3: Rate Limiting bằng thuật toán Sliding Window Log}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Loại bỏ mốc cũ:} Lua \tcode{slidingWindowLimit} gọi \tcode{ZREMRANGEBYSCORE 0 (now - window)} để xóa các lượt gọi ngoài cửa sổ trượt (triệt tiêu lỗ hổng \textit{Boundary Burst}).
+  \item \textbf{Kiểm tra ngưỡng:} Đếm \tcode{ZCARD}; nếu \tcode{count >= limit}, \textbf{không thêm} request bị chặn vào \tcode{ZSET}, đọc mốc cũ nhất bằng \tcode{ZRANGE 0 0 WITHSCORES} để tính chính xác \tcode{Retry-After} và trả \tcode{429}.
+  \item \textbf{Ghi nhận hợp lệ:} Nếu chưa chạm ngưỡng, thực hiện \tcode{ZADD} với member duy nhất \tcode{<now>-<uuid>} và \tcode{PEXPIRE window}.
+  \item \textbf{Bảo vệ kép trên \tcode{/signin}:} Kết hợp \tcode{signinIpLimiter} (5/60s theo IP) và \tcode{signinAccountLimiter} (5/60s theo \tcode{sha256(email).slice(0, 32)}) để chống botnet nhiều IP tấn công 1 tài khoản.
+\end{enumerate}
+
+\subsubsection{Sub-feature 1.4: Sổ địa chỉ nhận hàng (Multi-Address Book)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Khóa bi quan khi thêm mới:} Mở \tcode{withTransaction} và khóa dòng user bằng \tcode{SELECT id FROM users WHERE id = $1 FOR UPDATE} để chặn race condition vượt giới hạn \tcode{MAX_ADDRESSES_PER_USER = 10}.
+  \item \textbf{Tự động chọn mặc định:} Địa chỉ đầu tiên của user luôn tự nhận \tcode{is_default = TRUE}; nếu thêm địa chỉ mặc định mới sẽ hạ cờ mặc định cũ trước khi \tcode{INSERT}.
+  \item \textbf{Bảo toàn mặc định khi sửa:} Lệnh cập nhật dùng \tcode{is_default = (is_default OR $12)} để không bao giờ xóa mất địa chỉ mặc định duy nhất.
+  \item \textbf{Tự động đôn khi xóa:} Chạy \tcode{DELETE ... RETURNING is_default}; nếu vừa xóa địa chỉ mặc định, tự động chọn địa chỉ mới nhất còn lại (\tcode{ORDER BY created_at DESC LIMIT 1}) đôn lên làm mặc định.
+\end{enumerate}
+
+\subsubsection{Sub-feature 1.5: Phân quyền RBAC \& Luồng nâng cấp Customer $\rightarrow$ Seller}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Nộp hồ sơ:} Customer gọi \tcode{POST /api/auth/seller/apply}; backend kiểm tra tươi \tcode{users.role == 'customer'} và chèn bản ghi \tcode{pending} (index \tcode{uq_seller_applications_one_pending} chặn nộp trùng).
+  \item \textbf{Xét duyệt chống xung đột:} Admin gọi \tcode{approve} hoặc \tcode{reject}; backend khóa dòng \tcode{SELECT ... FROM seller_applications WHERE id = $1 FOR UPDATE} (Admin thứ 2 duyệt trùng sẽ nhận \tcode{409 Conflict}).
+  \item \textbf{Nâng quyền nguyên tử:} Khi \tcode{approve}, trong cùng transaction cập nhật \tcode{status = 'approved'} và \tcode{UPDATE users SET role = 'seller' WHERE id = $1 AND role = 'customer'}.
+  \item \textbf{Tự đồng bộ ở Frontend:} \tcode{SellerPanel.jsx} phát hiện \tcode{application.status === 'approved'} khi \tcode{user.role === 'customer'} sẽ tự gọi \tcode{checkAuth()} để nhận Access Token mới mang quyền \tcode{seller} ngay lập tức.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 3: FEATURE 5 - ORDERS, INVENTORY & PAYMENTS
+% ============================================================================
+\newpage
+\section{Feature 5: Đặt hàng, Tồn kho \& Thanh toán}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{\code{inventory-service}:} Chạy trên HTTP \tcode{:4004} và gRPC \tcode{:50054}; quản lý tồn kho SKU, chống bán lố Flash Sale và giữ hàng 15 phút.
+  \item \textbf{\code{order-service}:} Chạy trên HTTP \tcode{:4005} và gRPC \tcode{:50055}; điều phối Saga đặt hàng, tách đơn theo Seller, Idempotency Key và đa cổng thanh toán (Mock, Stripe, VNPay).
+  \item \textbf{Lưu trữ \& Messaging:} NeonDB PostgreSQL + Upstash Redis (Lua Scripts) + RabbitMQ (TTL + DLX) + Background Workers dự phòng.
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (Database \& Redis Design)}
+
+\subsubsection{NeonDB PostgreSQL --- Inventory Service}
+Script khởi tạo tại \tcode{services/inventory-service/src/scripts/init-db.js} (seed sẵn 7 SKU mẫu thuộc 3 Seller, gồm Flash Sale \tcode{sku-flash-headphone} có \tcode{available_stock = 1}):
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{inventory} (\code{inventory-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{sku_id} & \tcode{VARCHAR(64)} & \tcode{PRIMARY KEY} & Mã biến thể sản phẩm duy nhất \\
+  \hline
+  \tcode{spu_id} & \tcode{VARCHAR(64)} & \tcode{NOT NULL} & Mã sản phẩm gốc (SPU) \\
+  \hline
+  \tcode{seller_id} & \tcode{UUID} & \tcode{NOT NULL} & Định danh người bán sở hữu SKU \\
+  \hline
+  \tcode{seller_name} & \tcode{VARCHAR(150)} & \tcode{NOT NULL} & Tên cửa hàng (snapshot) \\
+  \hline
+  \tcode{product_title} & \tcode{VARCHAR(255)} & \tcode{NOT NULL} & Tên sản phẩm hiển thị \\
+  \hline
+  \tcode{variant_label} & \tcode{VARCHAR(150)} & Nullable & Nhãn biến thể (VD: Titan - 256GB) \\
+  \hline
+  \tcode{thumbnail_url} & \tcode{TEXT} & Nullable & Ảnh đại diện SKU \\
+  \hline
+  \tcode{unit_price} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL CHECK (unit_price >= 0)} & Đơn giá chuẩn (VND) \\
+  \hline
+  \tcode{available_stock} & \tcode{INT} & \tcode{NOT NULL DEFAULT 0 CHECK (>= 0)} & Tồn kho khả dụng để đặt mua \\
+  \hline
+  \tcode{reserved_stock} & \tcode{INT} & \tcode{NOT NULL DEFAULT 0 CHECK (>= 0)} & Tồn kho đang tạm giữ 15 phút \\
+  \hline
+  \tcode{low_stock_threshold} & \tcode{INT} & \tcode{NOT NULL DEFAULT 10 CHECK (>= 0)} & Ngưỡng cảnh báo sắp hết kho \\
+  \hline
+  \tcode{version} & \tcode{INT} & \tcode{NOT NULL DEFAULT 1} & Phiên bản cho Optimistic Locking \\
+  \hline
+  \tcode{is_flash_sale} & \tcode{BOOLEAN} & \tcode{NOT NULL DEFAULT FALSE} & Cờ sản phẩm Flash Sale \\
+  \hline
+  \tcode{created_at} / \tcode{updated_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL DEFAULT NOW()} & Thời điểm tạo / cập nhật \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_inventory_seller (seller_id)}; \tcode{idx_inventory_spu (spu_id)}; \tcode{idx_inventory_low_stock (seller_id, available_stock, low_stock_threshold)}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{stock\_reservations} \& \code{stock\_reservation\_items} (\code{inventory-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{stock\_reservations}}}} \\
+  \hline
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY} & Khóa chính phiên giữ hàng \\
+  \hline
+  \tcode{order_id} & \tcode{UUID} & \tcode{NOT NULL UNIQUE} & Liên kết 1--1 với Parent Order \\
+  \hline
+  \tcode{user_id} & \tcode{UUID} & \tcode{NOT NULL} & Khách hàng giữ hàng \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(20)} & \tcode{DEFAULT 'RESERVED'}, \tcode{CHECK IN ('RESERVED','COMMITTED','RELEASED','EXPIRED')} & Trạng thái phiên giữ hàng \\
+  \hline
+  \tcode{expires_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL} & Mốc tự động hết hạn (+15 phút) \\
+  \hline
+  \tcode{released_reason} & \tcode{VARCHAR(100)} & Nullable & Lý do nhả kho (hủy / timeout) \\
+  \hline
+  \tcode{committed_at} / \tcode{released_at} & \tcode{TIMESTAMPTZ} & Nullable & Thời điểm chốt trừ / nhả kho \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{stock\_reservation\_items}}}} \\
+  \hline
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính dòng chi tiết \\
+  \hline
+  \tcode{reservation_id} & \tcode{UUID} & \tcode{NOT NULL FK stock_reservations(id) ON DELETE CASCADE} & Phiên giữ hàng cha \\
+  \hline
+  \tcode{sku_id} & \tcode{VARCHAR(64)} & \tcode{NOT NULL FK inventory(sku_id)} & Mã SKU được giữ \\
+  \hline
+  \tcode{quantity} & \tcode{INT} & \tcode{NOT NULL CHECK (quantity > 0)} & Số lượng giữ tạm \\
+  \hline
+  \tcode{unit_price} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL} & Giá đơn vị tại thời điểm giữ \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Constraints \& Indexes:} \tcode{UNIQUE (reservation_id, sku_id)}; Partial Index \tcode{idx_reservations_expiry ON stock_reservations (expires_at) WHERE status = 'RESERVED'}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{inventory\_ledger} (\code{inventory-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính sổ cái \\
+  \hline
+  \tcode{sku_id} & \tcode{VARCHAR(64)} & \tcode{NOT NULL FK inventory(sku_id)} & Mã SKU biến động \\
+  \hline
+  \tcode{order_id} & \tcode{UUID} & Nullable & Đơn hàng liên quan (nếu có) \\
+  \hline
+  \tcode{change_type} & \tcode{VARCHAR(30)} & \tcode{NOT NULL CHECK IN ('RESERVE','COMMIT','RELEASE','EXPIRE','RESTOCK','ADJUST')} & Loại biến động tồn kho \\
+  \hline
+  \tcode{quantity_delta} & \tcode{INT} & \tcode{NOT NULL} & Chênh lệch số lượng (+/-) \\
+  \hline
+  \tcode{available_after} / \tcode{reserved_after} & \tcode{INT} & \tcode{NOT NULL} & Số dư khả dụng / giữ sau giao dịch \\
+  \hline
+  \tcode{note} & \tcode{TEXT} & Nullable & Ghi chú / khóa chống lặp \tcode{ReturnStock} \\
+  \hline
+  \tcode{created_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL DEFAULT NOW()} & Thời điểm ghi sổ \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_ledger_sku ON inventory_ledger (sku_id, created_at DESC)}.} \\
+\end{longtable}
+}
+
+\subsubsection{NeonDB PostgreSQL --- Order Service}
+Script khởi tạo tại \tcode{services/order-service/src/scripts/init-db.js}:
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{orders} (\code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính Parent Order \\
+  \hline
+  \tcode{order_code} & \tcode{VARCHAR(32)} & \tcode{UNIQUE NOT NULL} & Mã đơn hiển thị (\tcode{AMZ-YYYYMMDD-6hex}) \\
+  \hline
+  \tcode{user_id} & \tcode{UUID} & \tcode{NOT NULL} & Người đặt hàng \\
+  \hline
+  \tcode{idempotency_key} & \tcode{VARCHAR(100)} & \tcode{NOT NULL}, \tcode{UNIQUE (user_id, idempotency_key)} & Chốt chặn Idempotency bền vững \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(30)} & \tcode{DEFAULT 'PENDING'}, \tcode{CHECK IN (9 trạng thái)} & \tcode{PENDING}, \tcode{AWAITING_PAYMENT}, \tcode{PAID}, \tcode{PARTIALLY_SHIPPED}, \tcode{COMPLETED}, \tcode{PAYMENT_FAILED}, \tcode{EXPIRED}, \tcode{OUT_OF_STOCK}, \tcode{CANCELLED} \\
+  \hline
+  \tcode{subtotal_amount} / \tcode{shipping_fee} / \tcode{discount_amount} / \tcode{total_amount} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL CHECK (>= 0)} & Tiền hàng, phí ship, giảm giá voucher và tổng thanh toán \\
+  \hline
+  \tcode{currency} & \tcode{VARCHAR(10)} & \tcode{NOT NULL DEFAULT 'VND'} & Đơn vị tiền tệ \\
+  \hline
+  \tcode{payment_method} & \tcode{VARCHAR(30)} & \tcode{DEFAULT 'mock'}, \tcode{CHECK IN ('mock','stripe','vnpay','cod')} & Phương thức thanh toán \\
+  \hline
+  \tcode{payment_session_id} / \tcode{payment_url} & \tcode{VARCHAR(255)} / \tcode{TEXT} & Nullable & Phiên và đường dẫn cổng thanh toán \\
+  \hline
+  \tcode{reservation_id} / \tcode{reservation_expires_at} & \tcode{UUID} / \tcode{TIMESTAMPTZ} & Nullable & Mã phiên giữ kho và mốc hết hạn 15p \\
+  \hline
+  \tcode{shipping_address} & \tcode{JSONB} & \tcode{NOT NULL} & Snapshot địa chỉ giao hàng lúc đặt \\
+  \hline
+  \tcode{paid_at} / \tcode{cancelled_at} / \tcode{cancel_reason} & \tcode{TIMESTAMPTZ} / \tcode{TEXT} & Nullable & Mốc thanh toán / hủy đơn và lý do \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_orders_user (user_id, created_at DESC)}; \tcode{idx_orders_status}; \tcode{idx_orders_payment_session}; Partial Index \tcode{idx_orders_awaiting_expiry ON (reservation_expires_at) WHERE status = 'AWAITING_PAYMENT'}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{sub\_orders} \& \code{order\_items} (\code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{sub\_orders} (Đơn tách tự động theo từng Seller)}}} \\
+  \hline
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính Sub-Order \\
+  \hline
+  \tcode{sub_order_code} & \tcode{VARCHAR(40)} & \tcode{UNIQUE NOT NULL} & Mã gói hàng (\tcode{<orderCode>-S<n>}) \\
+  \hline
+  \tcode{parent_order_id} & \tcode{UUID} & \tcode{NOT NULL FK orders(id) ON DELETE CASCADE} & Parent Order gốc \\
+  \hline
+  \tcode{user_id} / \tcode{seller_id} / \tcode{seller_name} & \tcode{UUID} / \tcode{VARCHAR(150)} & \tcode{NOT NULL} & Khách mua và Seller phụ trách gói hàng \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(25)} & \tcode{DEFAULT 'PENDING'}, \tcode{CHECK IN (8 trạng thái)} & \tcode{PENDING}, \tcode{CONFIRMED}, \tcode{PACKING}, \tcode{SHIPPING}, \tcode{DELIVERED}, \tcode{CANCELLED}, \tcode{PAYMENT_FAILED}, \tcode{EXPIRED} \\
+  \hline
+  \tcode{subtotal_amount} / \tcode{shipping_fee} / \tcode{discount_amount} / \tcode{total_amount} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL CHECK (>= 0)} & Tổng tiền, phí ship và chiết khấu riêng của gói \\
+  \hline
+  \tcode{tracking_number} / \tcode{carrier} & \tcode{VARCHAR(100)} & Nullable & Mã vận đơn \& đơn vị vận chuyển \\
+  \hline
+  \tcode{confirmed_at}, \tcode{packing_at}, \tcode{shipping_at}, \tcode{delivered_at}, \tcode{cancelled_at} & \tcode{TIMESTAMPTZ} & Nullable & Các mốc thời gian theo State Machine \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{order\_items} (Dòng sản phẩm của từng Sub-Order)}}} \\
+  \hline
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính dòng sản phẩm \\
+  \hline
+  \tcode{sub_order_id} / \tcode{parent_order_id} & \tcode{UUID} & \tcode{NOT NULL FK (ON DELETE CASCADE)} & Tham chiếu Sub-Order và Parent Order \\
+  \hline
+  \tcode{spu_id} / \tcode{sku_id} / \tcode{seller_id} & \tcode{VARCHAR(64)} / \tcode{UUID} & \tcode{NOT NULL} & Định danh sản phẩm, biến thể, Seller \\
+  \hline
+  \tcode{product_title} / \tcode{variant_label} / \tcode{thumbnail_url} & \tcode{VARCHAR} / \tcode{TEXT} & \tcode{product_title NOT NULL} & Snapshot thông tin sản phẩm lúc mua \\
+  \hline
+  \tcode{unit_price} / \tcode{quantity} / \tcode{line_total} & \tcode{NUMERIC(12,2)} / \tcode{INT} & \tcode{CHECK (unit_price >= 0, quantity > 0, line_total >= 0)} & Đơn giá, số lượng và thành tiền dòng \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_sub_orders_parent}, \tcode{idx_sub_orders_seller (seller_id, status, created_at DESC)}, \tcode{idx_sub_orders_user_status}, \tcode{idx_order_items_sub_order}, \tcode{idx_order_items_spu_sku}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{sub\_order\_status\_history} \& \code{order\_saga\_logs} (\code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{sub\_order\_status\_history} (Audit Trail vận đơn)}}} \\
+  \hline
+  \tcode{id} / \tcode{sub_order_id} & \tcode{UUID} & \tcode{PK}; \tcode{FK sub_orders(id) ON DELETE CASCADE} & Định danh bản ghi \& gói hàng \\
+  \hline
+  \tcode{from_status} / \tcode{to_status} & \tcode{VARCHAR(25)} & \tcode{to_status NOT NULL} & Trạng thái trước và sau chuyển đổi \\
+  \hline
+  \tcode{actor_id} / \tcode{actor_role} & \tcode{UUID} / \tcode{VARCHAR(20)} & \tcode{actor_role NOT NULL} & Người / hệ thống thực hiện (\tcode{customer|seller|admin|system}) \\
+  \hline
+  \tcode{tracking_number} / \tcode{carrier} / \tcode{note} & \tcode{VARCHAR(100)} / \tcode{TEXT} & Nullable & Vận đơn và ghi chú kèm theo \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{order\_saga\_logs} (Nhật ký điều phối Saga)}}} \\
+  \hline
+  \tcode{id} / \tcode{order_id} & \tcode{UUID} & \tcode{PK}; \tcode{FK orders(id) ON DELETE CASCADE} & Định danh log \& đơn hàng \\
+  \hline
+  \tcode{step_name} & \tcode{VARCHAR(50)} & \tcode{NOT NULL} & Tên bước Saga (\tcode{CREATE_ORDER}, \tcode{RESERVE_STOCK}, \tcode{RESERVE_VOUCHERS}, \tcode{INIT_PAYMENT}...) \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(20)} & \tcode{NOT NULL CHECK IN ('STARTED','SUCCEEDED','FAILED','COMPENSATED')} & Kết quả thực thi bước Saga \\
+  \hline
+  \tcode{payload} / \tcode{error_message} & \tcode{JSONB} / \tcode{TEXT} & Nullable & Dữ liệu đầu vào / thông báo lỗi \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_sub_order_history (sub_order_id, created_at ASC)}; \tcode{idx_saga_logs_order (order_id, created_at ASC)}.} \\
+\end{longtable}
+}
+
+\subsubsection{Upstash Redis Keys \& Lua Scripts}
+{\footnotesize
+\begin{longtable}{|L{4.5cm}|C{1.6cm}|C{2.0cm}|L{7.4cm}|}
+  \caption{Cấu trúc khóa Redis của \code{inventory-service} và \code{order-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích \& Lua Script tương ứng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích \& Lua Script tương ứng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{inv:stock:<skuId>} & \tcode{STRING} & Đồng bộ DB & Bản sao \tcode{available_stock} trên RAM, chặn Flash Sale $<1\text{ms}$ (\tcode{multiReserve}, \tcode{multiRelease}, \tcode{restockStock}) \\
+  \hline
+  \tcode{inv:res:lock:<resId>} & \tcode{STRING} & 24h (86400s) & Khóa idempotent ngăn trừ/nhả trùng cùng 1 phiên giữ hàng \\
+  \hline
+  \tcode{inv:reservation:expiries} & \tcode{ZSET} & Vĩnh viễn & \tcode{score = expiresAtMs}, \tcode{member = reservationId} cho worker quét hết hạn \\
+  \hline
+  \tcode{idem:order:<uid>:<key>} & \tcode{HASH} & 120s / 24h & Lưu \tcode{{status, req_hash, status_code, body}} qua Lua \tcode{claimIdempotencyKey} \\
+  \hline
+  \tcode{rl:checkout:<uid>} & \tcode{ZSET} & 60s & Sliding Window Rate Limiter (mặc định 120 req/phút) \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture, gRPC, RabbitMQ \& Payment Gateways}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{gRPC Server (\tcode{proto/inventory.proto}, cổng \tcode{50054}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Cung cấp 6 RPC: \tcode{ReserveStock}, \tcode{CommitReservation}, \tcode{ReleaseReservation}, \tcode{ReturnStock}, \tcode{GetSkuSnapshots}, \tcode{GetSpuSellers}.
+      \item Hỗ trợ kiểm tra metadata \tcode{x-internal-key} tùy chọn.
+      \item Lỗi nghiệp vụ (\tcode{OUT_OF_STOCK}, \tcode{SKU_NOT_FOUND}) trả trong payload \tcode{{ success: false, error_code }} để phân biệt với lỗi mạng/sập dịch vụ.
+    \end{itemize}
+  \item \textbf{RabbitMQ Topology (TTL + Dead-Letter Exchange):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \tcode{q.inventory.reservation.wait} (không có consumer) giữ message với \tcode{expiration = ttl * 1000}; hết 15 phút tự đẩy qua \tcode{x.inventory.dlx} tới \tcode{q.inventory.reservation.release}.
+      \item Consumer gọi \tcode{expireReservationById} rồi phát \tcode{inventory.reservation.expired} lên \tcode{x.domain.events} để \tcode{order-service} chuyển đơn sang \tcode{EXPIRED}.
+    \end{itemize}
+  \item \textbf{Background Workers dự phòng:}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \tcode{expiry.worker.js} (\tcode{inventory-service}): Quét Redis ZSET mỗi \tcode{10s} và fallback NeonDB mỗi \tcode{60s}.
+      \item \tcode{order.sweeper.js} (\tcode{order-service}): Quét đơn \tcode{AWAITING_PAYMENT} quá hạn mỗi \tcode{15s} (\tcode{FOR UPDATE SKIP LOCKED}) và tự đóng đơn kẹt \tcode{PENDING} quá 3 phút (\tcode{SAGA_WATCHDOG}).
+    \end{itemize}
+  \item \textbf{Đa cổng Thanh toán (\tcode{services/order-service/src/services/payment/}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \textit{Mock:} Mô phỏng thành công/thất bại và hoàn tiền tức thì (\tcode{REFUNDED}) ở chế độ dev/demo.
+      \item \textit{Stripe (\tcode{stripe.js}):} Gọi REST \tcode{/v1/checkout/sessions}; webhook \tcode{POST /webhooks/stripe} đăng ký \textbf{trước} \tcode{express.json()} dùng \tcode{express.raw()} kiểm chứng HMAC-SHA256 (\tcode{timingSafeEqual}) và khớp \tcode{amount_total}.
+      \item \textit{VNPay v2.1.0 (\tcode{vnpay.js}):} Tính \tcode{vnp_Amount = total * 100}, GMT+7, ký HMAC-SHA512; xử lý cả \tcode{/payments/vnpay/return} và \tcode{/payments/vnpay/ipn}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{4.9cm}|L{3.8cm}|L{5.6cm}|}
+  \caption{REST API Endpoints của Feature 5 (\code{inventory-service} \& \code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền / Middleware} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền / Middleware} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{A. \code{inventory-service} (Port 4004)}}} \\
+  \hline
+  \tcode{GET} & \tcode{/api/inventory/skus} & Public & Danh sách toàn bộ SKU, giá, Seller, tồn kho \\
+  \hline
+  \tcode{GET} & \tcode{/api/inventory/skus/:skuId} & Public & Chi tiết tồn kho của 1 SKU \\
+  \hline
+  \tcode{POST} & \tcode{/api/inventory/demo/flash-sale-reset} & \tcode{verifyAccessToken} & Reset SKU Flash Sale về tồn kho thấp (Demo) \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{B. \code{order-service} (Port 4005)}}} \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/config} & Public & Cấu hình phương thức thanh toán \& cờ demo \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/webhooks/stripe} & \tcode{express.raw} + HMAC & Webhook xác nhận thanh toán từ Stripe \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/payments/vnpay/return} & Public (HMAC-SHA512) & Redirect sau khi khách thanh toán VNPay \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/payments/vnpay/ipn} & Public (HMAC-SHA512) & IPN Server-to-Server từ VNPay \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/checkout} & Auth, \tcode{checkoutLimiter}, \tcode{Idempotency-Key} & Chạy Saga đặt hàng, tách đơn, giữ kho 15p \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/my} & \tcode{verifyAccessToken} & Danh sách Parent Orders + Sub-Orders của tôi \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/:orderId} & \tcode{verifyAccessToken} & Chi tiết đơn, đồng hồ 15p, lịch sử \& Saga log \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/:orderId/pay} & Auth, \tcode{orderActionLimiter} & Xác nhận kết quả thanh toán Mock (\tcode{success|failed}) \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/:orderId/cancel} & Auth, \tcode{orderActionLimiter} & Khách chủ động hủy đơn \& nhả kho ngay \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/:orderId/demo/expire} & Auth, \tcode{orderActionLimiter} & Mô phỏng hết hạn giữ hàng 15p (Demo) \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{API Clients (\tcode{lib/servicesApi.js}):} Khởi tạo \tcode{inventoryApi}, \tcode{orderApi}, \tcode{reviewApi}, \tcode{notificationApi} dùng chung cơ chế auto-refresh từ \tcode{createApiClient}.
+  \item \textbf{Trang \tcode{/checkout} (\tcode{app/checkout/page.jsx}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Tải SKU, địa chỉ giao hàng và cấu hình cổng thanh toán; tự động gom nhóm giỏ theo Seller và tính phí ship (miễn phí khi $\ge 1.000.000\text{đ}$, ngược lại $30.000\text{đ}$).
+      \item Sinh cố định 1 mã \tcode{Idempotency-Key} cho mỗi ý định đặt hàng.
+      \item Tích hợp \textbf{Demo Lab}: (1) Bắn 5 request song song kiểm thử Idempotency; (2) Flash Sale $N$ người mua tranh nhau 1 sản phẩm.
+    \end{itemize}
+  \item \textbf{Trang \tcode{/orders} \& \tcode{/orders/[id]}:}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Hiển thị danh sách đơn hàng kèm \tcode{StatusBadge}; trang chi tiết tự polling mỗi 3s khi chờ webhook thanh toán và tự refresh khi hết hạn 15 phút.
+      \item \tcode{OrderView.jsx}: Hiển thị từng gói Sub-Order kèm \tcode{SubOrderStepper}, lịch sử trạng thái và bảng \tcode{saga_log}.
+      \item \tcode{PaymentPanel.jsx}: Đồng hồ đếm ngược 15 phút (\tcode{useCountdown}), nút thanh toán Stripe/VNPay hoặc nút mô phỏng Mock / Hủy đơn.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 5.1: Chống bán lố tồn kho khi Flash Sale (2-Tier Atomic Defense)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Tầng 1 --- Redis Lua \tcode{multiReserve} ($<1\text{ms}$):} Kiểm tra idempotency lock \tcode{inv:res:lock:<resId>}, sau đó kiểm tra đủ tồn kho cho \textbf{toàn bộ SKU} trong đơn (\textit{All-or-Nothing}).
+  \item \textbf{Chặn ngay tại RAM:} Nếu bất kỳ SKU nào thiếu hàng, trả về ngay \tcode{OUT_OF_STOCK} mà không chạm NeonDB (499/500 request bị chặn ngay ở cửa).
+  \item \textbf{Trừ nguyên tử trên RAM:} Nếu tất cả đều đủ, thực hiện \tcode{DECRBY} toàn bộ SKU và đặt khóa lock trong cùng 1 Lua Script.
+  \item \textbf{Tầng 2 --- NeonDB Locking:}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \textit{Optimistic Locking (mặc định):} \tcode{UPDATE inventory SET available_stock = available_stock - $1, reserved_stock = reserved_stock + $1, version = version + 1 WHERE sku_id = $2 AND version = $3 AND available_stock >= $1} (retry tối đa 4 lần với jitter 10--30ms).
+      \item \textit{Pessimistic Locking:} \tcode{SELECT ... FROM inventory WHERE sku_id = ANY($1) ORDER BY sku_id ASC FOR UPDATE} (thứ tự khóa cố định triệt tiêu Deadlock).
+    \end{itemize}
+  \item \textbf{Hoàn tác nếu DB lỗi:} Lập tức gọi Lua \tcode{multiRelease} trả lại số lượng đã trừ trên Redis.
+\end{enumerate}
+
+\subsubsection{Sub-feature 5.2: Giữ hàng tạm thời 15 phút \& Tự động nhả kho (Dual-Trigger)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item Khi giữ kho thành công, tạo bản ghi \tcode{stock_reservations} với \tcode{expires_at = NOW() + 15 phút} và thêm vào ZSET \tcode{inv:reservation:expiries}.
+  \item \textbf{Kênh 1 (RabbitMQ DLX):} Đẩy message có \tcode{expiration = 900000ms} vào queue chờ; hết 15 phút tự động đẩy sang \tcode{q.inventory.reservation.release}.
+  \item \textbf{Kênh 2 (Sweeper Worker):} \tcode{expiry.worker.js} quét ZSET mỗi 10s và quét NeonDB mỗi 60s để đảm bảo hoạt động cả khi không có RabbitMQ.
+  \item \textbf{Nhả kho Idempotent:} Chạy \tcode{UPDATE stock_reservations SET status = 'EXPIRED' WHERE id = $1 AND status = 'RESERVED'}; chỉ tiến trình cập nhật thành công mới cộng trả \tcode{available_stock} trên NeonDB và Redis (đúng 1 lần duy nhất).
+\end{enumerate}
+
+\subsubsection{Sub-feature 5.3: Idempotency Key chống tạo đơn trùng lặp}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item Frontend gắn header \tcode{Idempotency-Key: <uuid>} vào \tcode{POST /api/orders/checkout}.
+  \item Backend tính \tcode{req_hash = sha256(normalizedBody)} và gọi Lua \tcode{claimIdempotencyKey} tại key \tcode{idem:order:<uid>:<key>}.
+  \item Nếu \textbf{chưa tồn tại}: đánh dấu \tcode{IN_PROGRESS} (TTL 120s) và cho chạy Saga.
+  \item Nếu đang \textbf{\code{IN\_PROGRESS}} (khách bấm đúp liên tục): trả ngay \tcode{409 IDEMPOTENCY_IN_PROGRESS}.
+  \item Nếu đã \textbf{\tcode{COMPLETED}}: kiểm tra \tcode{req_hash} (khác payload trả \tcode{422 IDEMPOTENCY_PAYLOAD_MISMATCH}; khớp payload trả lại nguyên vẹn response cũ kèm header \tcode{X-Idempotency-Replayed: true}).
+\end{enumerate}
+
+\subsubsection{Sub-feature 5.4: Saga Pattern \& Tách đơn hàng tự động theo Seller}
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.55cm and 0.6cm,
+    step/.style={rectangle, draw=amzDark, fill=amzLightBg, rounded corners=3pt, minimum width=2.7cm, minimum height=0.95cm, align=center, font=\scriptsize},
+    ok/.style={step, fill=green!10, draw=green!50!black},
+    fail/.style={step, fill=red!10, draw=red!60!black},
+    arr/.style={-{Stealth[length=2mm]}, thick, color=amzDark}
+  ]
+    \node[step] (s1) {\textbf{1. Create Order}\\Parent + $M$ Sub-Orders\\\code{PENDING}};
+    \node[step, right=of s1] (s2) {\textbf{2. Reserve Stock}\\gRPC Inventory\\Giữ kho 15p};
+    \node[step, right=of s2] (s3) {\textbf{3. Reserve Voucher}\\(Feature 7)\\Giữ lượt mã};
+    \node[step, right=of s3] (s4) {\textbf{4. Init Payment}\\Mock/Stripe/VNPay\\\code{AWAITING\_PAYMENT}};
+
+    \node[ok, below=0.95cm of s4, xshift=-1.4cm] (ok) {\textbf{5A. Happy Path}\\gRPC \code{CommitReservation}\\Commit Voucher $\rightarrow$ \code{PAID}\\\code{sub\_orders = CONFIRMED}};
+    \node[fail, below=0.95cm of s1, xshift=1.9cm] (comp) {\textbf{5B. Compensate (Rollback)}\\gRPC \code{ReleaseReservation}\\Release Voucher $\rightarrow$ \code{PAYMENT\_FAILED / EXPIRED}};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+    \draw[arr, color=green!50!black] (s4.south) -- ++(0,-0.35) -| node[pos=0.25, right, font=\tiny] {Paid OK} (ok.north);
+    \draw[arr, color=red!60!black, dashed] (s4.south) -- ++(0,-0.35) -| node[pos=0.3, above, font=\tiny] {Fail / 15m Timeout / Cancel} (comp.north);
+    \draw[arr, color=red!60!black, dashed] (s3.south) |- (comp.east);
+  \end{tikzpicture}%
+  }
+  \caption{Luồng điều phối giao dịch phân tán Saga Pattern tại \code{order-service}}
+\end{figure}
+
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Bước 1 (\tcode{GetSkuSnapshots} \& Tách đơn):} Lấy giá chuẩn từ \tcode{inventory-service}, gom nhóm sản phẩm theo \tcode{seller_id}, mở transaction tạo 1 \tcode{orders} (\tcode{PENDING}) và $M$ \tcode{sub_orders} độc lập.
+  \item \textbf{Bước 2 (\code{RESERVE\_STOCK}):} Gọi gRPC \tcode{ReserveStock} giữ kho 15 phút; nếu hết hàng chuyển đơn sang \tcode{OUT_OF_STOCK}.
+  \item \textbf{Bước 3 (\code{RESERVE\_VOUCHERS}):} Giữ lượt voucher (Feature 7); nếu lỗi tự bù trừ nhả kho.
+  \item \textbf{Bước 4 (\code{INIT\_PAYMENT}):} Tạo phiên thanh toán (Mock/Stripe/VNPay) và chuyển đơn sang \tcode{AWAITING_PAYMENT}.
+  \item \textbf{Bước 5A (Happy Path):} Thanh toán thành công $\rightarrow$ gRPC \tcode{CommitReservation}, chốt voucher, chuyển \tcode{orders = PAID} và toàn bộ \tcode{sub_orders = CONFIRMED}, phát \tcode{order.paid}.
+  \item \textbf{Bước 5B (Compensate):} Thanh toán thất bại / hủy / quá 15 phút $\rightarrow$ gRPC \tcode{ReleaseReservation}, hoàn lượt voucher, chuyển đơn sang \tcode{PAYMENT_FAILED} / \tcode{EXPIRED} và ghi \tcode{order_saga_logs}.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 4: FEATURE 6 - REVIEWS, Q&A & SELLER CENTRAL
+% ============================================================================
+\newpage
+\section{Feature 6: Đánh giá, Hỏi đáp (Q\&A) \& Seller Central}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{\code{review-service} (Port \tcode{4006}):} Sử dụng MongoDB Atlas + Upstash Redis + Cloudflare R2 cho đánh giá \textit{Verified Purchase}, biểu đồ sao trọng số, bầu chọn \textit{Helpful} và Hỏi đáp Q\&A.
+  \item \textbf{Seller Central (mở rộng \code{order-service} \& \code{inventory-service}):} Thống kê doanh thu theo ngày, cảnh báo sắp hết kho (\textit{Low Stock Alert}) và máy trạng thái vận đơn nghiêm ngặt.
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (MongoDB Atlas \& Upstash Redis)}
+
+\subsubsection{MongoDB Atlas --- Review Service}
+Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database \tcode{amazon_clone}):
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema Collection \code{reviews} (\code{review-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Trường (Field)} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc / Giá trị} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Trường (Field)} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc / Giá trị} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{_id} & \tcode{ObjectId} & Primary Key & Khóa chính đánh giá \\
+  \hline
+  \tcode{spu_id} / \tcode{sku_id} / \tcode{variant_label} & \tcode{String} & \tcode{spu_id} Required & Sản phẩm và biến thể được đánh giá \\
+  \hline
+  \tcode{user_id} / \tcode{user_name} / \tcode{seller_id} & \tcode{String (UUID)} & Required & Người đánh giá và Seller sở hữu \\
+  \hline
+  \tcode{rating} & \tcode{Number (Int)} & \tcode{1 <= rating <= 5} & Số sao đánh giá \\
+  \hline
+  \tcode{title} / \tcode{content} & \tcode{String} & Required & Tiêu đề và nội dung nhận xét \\
+  \hline
+  \tcode{media_urls} & \tcode{Array<String>} & Tối đa 5 ảnh \tcode{https://} & Ảnh thực tế (Cloudflare R2 hoặc URL) \\
+  \hline
+  \tcode{verified_purchase} & \tcode{Boolean} & Default \tcode{true} & Nhãn đã mua hàng thực tế \\
+  \hline
+  \tcode{verified_sub_order_id} & \tcode{String (UUID)} & Nullable & Mã Sub-Order \tcode{DELIVERED} đối chiếu \\
+  \hline
+  \tcode{weight} & \tcode{Number} & \tcode{1.5} (Verified) / \tcode{1.0} & Trọng số tính điểm trung bình \\
+  \hline
+  \tcode{helpful_count} & \tcode{Number} & Default \tcode{0} & Đồng bộ từ Redis Set \\
+  \hline
+  \tcode{seller_reply} & \tcode{Object / null} & \tcode{{seller_id, seller_name, content, replied_at}} & Phản hồi chính thức từ Seller \\
+  \hline
+  \tcode{created_at} / \tcode{updated_at} & \tcode{Date} & ISO Date & Thời điểm tạo và chỉnh sửa \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \textbf{Unique} \tcode{{ spu_id: 1, user_id: 1 }} (1 review/user/SPU, cho phép sửa); \tcode{{ spu_id: 1, created_at: -1 }}; \tcode{{ spu_id: 1, helpful_count: -1, created_at: -1 }}; \tcode{{ spu_id: 1, rating: 1 }}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema Collections \code{product\_rating\_stats}, \code{product\_questions} \& \code{verified\_purchases}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Trường (Field)} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc / Giá trị} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Trường (Field)} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc / Giá trị} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Collection \code{product\_rating\_stats} (Pre-computed Aggregation)}}} \\
+  \hline
+  \tcode{_id} / \tcode{spu_id} & \tcode{String} & Primary Key = \tcode{spuId} & Truy xuất nhanh $O(1)$ theo SPU \\
+  \hline
+  \tcode{total_reviews} / \tcode{verified_reviews} & \tcode{Number} & $\ge 0$ & Tổng đánh giá và số đánh giá xác thực \\
+  \hline
+  \tcode{raw_average} / \tcode{weighted_average} & \tcode{Number} & Làm tròn 2 chữ số & Điểm trung bình cộng và trung bình trọng số \\
+  \hline
+  \tcode{distribution} / \tcode{percentages} & \tcode{Object} & Key \tcode{"5".."1"} & Số lượng và tỷ lệ \% từng mức sao \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Collection \code{product\_questions} (Hỏi đáp Q\&A)}}} \\
+  \hline
+  \tcode{spu_id} / \tcode{seller_ids} & \tcode{String} / \tcode{Array} & Required & Sản phẩm và các Seller liên quan \\
+  \hline
+  \tcode{user_id} / \tcode{user_name} / \tcode{question} & \tcode{String} & 5--500 ký tự & Người đặt câu hỏi và nội dung \\
+  \hline
+  \tcode{upvote_count} & \tcode{Number} & Default \tcode{0} & Số lượt bình chọn hữu ích \\
+  \hline
+  \tcode{answers} & \tcode{Array<Object>} & Tối đa 50 câu trả lời & Gồm \tcode{answer_id}, \tcode{user_id}, \tcode{role} (\tcode{admin|seller|verified_buyer|customer}), \tcode{content} \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Collection \code{verified\_purchases} (Bản sao cục bộ từ \code{order.delivered})}}} \\
+  \hline
+  \tcode{user_id} / \tcode{spu_id} / \tcode{sku_id} & \tcode{String} & \tcode{UNIQUE (user_id, spu_id, sku_id)} & Xác thực khách đã mua sản phẩm \\
+  \hline
+  \tcode{variant_label} / \tcode{sub_order_id} / \tcode{delivered_at} & \tcode{String} / \tcode{Date} & Index \tcode{(user_id, spu_id, delivered_at DESC)} & Thông tin đơn đã giao gần nhất \\
+\end{longtable}
+}
+
+\subsubsection{Upstash Redis Keys \& Lua Script}
+{\footnotesize
+\begin{longtable}{|L{4.5cm}|C{1.9cm}|C{1.7cm}|L{7.4cm}|}
+  \caption{Cấu trúc khóa Redis của \code{review-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{review:helpful:<reviewId>} & \tcode{SET} & Vĩnh viễn & Tập hợp \tcode{userId} đã bấm Helpful (Lua \tcode{toggleHelpful}) \\
+  \hline
+  \tcode{qa:upvote:<questionId>} & \tcode{SET} & Vĩnh viễn & Tập hợp \tcode{userId} đã upvote câu hỏi (dùng chung Lua \tcode{toggleHelpful}) \\
+  \hline
+  \tcode{review:views:hll:<spuId>} & \tcode{HyperLogLog} & Vĩnh viễn & Đếm người đọc review duy nhất (\tcode{PFADD}/\tcode{PFCOUNT}, tối đa 12KB RAM) \\
+  \hline
+  \tcode{review:stats:<spuId>} & \tcode{STRING} & 10 phút & Cache biểu đồ sao; tự invalidate khi có review mới/sửa/xóa \\
+  \hline
+  \tcode{rl:review-write/vote:<uid>} & \tcode{ZSET} & 60s & Giới hạn tốc độ viết (20/phút) và bình chọn (60/phút) \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture, gRPC, RabbitMQ \& Cloudflare R2}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{gRPC Server (\tcode{proto/order.proto}, cổng \tcode{50055}):} \tcode{order-service} cung cấp RPC \tcode{OrderService.CheckVerifiedPurchase(user_id, spu_id)} truy vấn trực tiếp NeonDB tìm Sub-Order \tcode{DELIVERED} gần nhất.
+  \item \textbf{RabbitMQ Consumer (\tcode{review.messaging.js}):} Queue \tcode{q.review.order.delivered} lắng nghe \tcode{order.delivered} trên \tcode{x.domain.events} để đồng bộ vào \tcode{verified_purchases}.
+  \item \textbf{Cloudflare R2 Presigned URLs (\tcode{src/config/r2.js}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Dùng \tcode{@aws-sdk/client-s3} và \tcode{getSignedUrl} cấp URL \tcode{PUT} hiệu lực \textbf{60 giây} cho \tcode{image/jpeg}, \tcode{image/png}, \tcode{image/webp}.
+      \item Nếu chưa cấu hình R2, tự chuyển sang chế độ dự phòng \tcode{mode: 'url'} (dán link \tcode{https://}).
+    \end{itemize}
+  \item \textbf{State Machine vận đơn (\tcode{order-service/src/services/stateMachine.js}):} Kiểm soát chuyển trạng thái Sub-Order nghiêm ngặt và tự động cập nhật trạng thái Parent Order qua \tcode{deriveParentStatus}.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.0cm}|L{3.5cm}|L{5.8cm}|}
+  \caption{REST API Endpoints của Feature 6 (Reviews, Q\&A \& Seller Central)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền / Middleware} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền / Middleware} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{A. \code{review-service} (Port 4006)}}} \\
+  \hline
+  \tcode{GET} & \tcode{/api/reviews/products/:spuId} & \tcode{optionalAuth} & Trả \tcode{stats}, \tcode{unique_readers} (HLL), danh sách review lọc theo sao/verified/sort \\
+  \hline
+  \tcode{GET} & \tcode{/api/reviews/products/:spuId/eligibility} & \tcode{verifyAccessToken} & Kiểm tra quyền đánh giá \textit{Verified Purchase} \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/products/:spuId} & Auth, \tcode{writeLimiter} & Tạo/sửa review (yêu cầu Verified Purchase), tính lại stats \\
+  \hline
+  \tcode{GET} & \tcode{/api/reviews/upload-config} & Public & Trả cấu hình upload ảnh (\tcode{r2} hoặc \tcode{url}, \tcode{max_photos}) \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/upload-url} & Auth, \tcode{writeLimiter} & Xin Presigned PUT URL (60s) upload thẳng lên R2 \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/:reviewId/helpful} & Auth, \tcode{voteLimiter} & Bấm / bỏ bấm \textit{Helpful} nguyên tử qua Redis Lua \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/:reviewId/reply} & \tcode{seller}, \tcode{admin} & Seller phản hồi đánh giá (bắn event \tcode{review.replied}) \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/reviews/:reviewId} & Author / \tcode{admin} & Xóa review và cập nhật lại \tcode{product_rating_stats} \\
+  \hline
+  \tcode{GET} & \tcode{/api/reviews/products/:spuId/questions} & \tcode{optionalAuth} & Danh sách Q\&A sắp xếp \tcode{popular|newest} \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/products/:spuId/questions} & Auth, \tcode{writeLimiter} & Đặt câu hỏi mới cho sản phẩm \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/questions/:id/upvote} & Auth, \tcode{voteLimiter} & Upvote / bỏ upvote câu hỏi qua Redis Set \\
+  \hline
+  \tcode{POST} & \tcode{/api/reviews/questions/:id/answers} & Auth, \tcode{writeLimiter} & Trả lời câu hỏi (gắn huy hiệu vai trò, tối đa 50 câu) \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{B. Seller Central (\code{order-service :4005} \& \code{inventory-service :4004})}}} \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/seller/dashboard} & \tcode{seller}, \tcode{admin} & Tổng quan doanh thu (\tcode{?days=14}), biểu đồ ngày, top SKU, đếm trạng thái \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/seller/sub-orders} & \tcode{seller}, \tcode{admin} & Danh sách Sub-Order của Shop lọc theo \tcode{?status=} \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/orders/seller/sub-orders/:id/status} & \tcode{seller}, \tcode{admin} & Chuyển trạng thái vận đơn theo State Machine nghiêm ngặt \\
+  \hline
+  \tcode{GET} & \tcode{/api/inventory/seller/items} & \tcode{seller}, \tcode{admin} & Danh sách tồn kho của Shop (hỗ trợ \tcode{?lowStockOnly=true}) \\
+  \hline
+  \tcode{POST} & \tcode{/api/inventory/seller/skus/:skuId/restock} & \tcode{seller}, \tcode{admin} & Nhập thêm hàng \& cập nhật ngưỡng \tcode{low_stock_threshold} \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Trang sản phẩm \tcode{/products/[spuId]}:}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \tcode{ReviewsSection.jsx}: Hiển thị điểm trung bình trọng số, điểm thô, số người đọc duy nhất (HLL), thanh biểu đồ 5$\star$--1$\star$ bấm lọc trực tiếp, form viết/sửa review có upload thẳng lên Cloudflare R2 (tối đa 5MB), nút \textit{Helpful} và form phản hồi của Seller.
+      \item \tcode{QuestionsSection.jsx}: Danh sách Q\&A, nút upvote, form hỏi/đáp kèm huy hiệu \tcode{Seller}, \tcode{Verified buyer}, \tcode{Admin}.
+    \end{itemize}
+  \item \textbf{Trang Seller Central \tcode{/seller} (\tcode{app/seller/page.jsx}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Hiển thị 6 thẻ KPI (doanh thu 14 ngày, tổng doanh thu, chờ xử lý, đang giao, đã giao, sắp hết kho).
+      \item \tcode{RevenueChart.jsx}: Biểu đồ cột doanh thu theo ngày bằng Pure CSS kèm tooltip.
+      \item \tcode{PackagesPanel.jsx}: Tab lọc trạng thái, \tcode{SubOrderStepper}, nút chuyển bước theo State Machine và nút demo \textit{``Try skipping to Delivered''}.
+      \item \tcode{StockPanel.jsx}: Lọc \textit{Low stock only}, huy hiệu cảnh báo đỏ và form \tcode{+ Restock} tại chỗ.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 6.1: Xác thực ``Verified Purchase'' 2 tầng \& Điểm sao có trọng số}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Tầng 1 (Tra cứu cục bộ $<1\text{ms}$):} Kiểm tra collection \tcode{verified_purchases} (đồng bộ tự động khi \tcode{order-service} phát sự kiện \tcode{order.delivered}).
+  \item \textbf{Tầng 2 (Fallback gRPC 100\% chính xác):} Nếu chưa có bản ghi cục bộ, gọi gRPC \tcode{OrderService.CheckVerifiedPurchase} sang \tcode{order-service} và ghi ngược (\textit{write-through backfill}) về MongoDB.
+  \item \textbf{Tính điểm trọng số:} Gán trọng số $w_i = 1.5$ cho đánh giá \textit{Verified Purchase} ($w_i = 1.0$ nếu chưa xác thực), tính toán qua MongoDB Aggregation và cache 10 phút trên Redis:
+  \[
+    \text{Weighted Average} = \text{round}\!\left(\frac{\sum_{i=1}^{N} r_i \cdot w_i}{\sum_{i=1}^{N} w_i},\, 2\right),
+    \qquad
+    \text{Percentage}_k = \text{round}\!\left(\frac{\text{count}_k}{N} \times 100,\, 1\right)
+  \]
+\end{enumerate}
+
+\subsubsection{Sub-feature 6.2: Bầu chọn ``Helpful'', Đếm lượt đọc HyperLogLog \& Q\&A}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Bình chọn chống trùng (Redis Lua \tcode{toggleHelpful}):} Kiểm tra \tcode{SISMEMBER} trên \tcode{review:helpful:<reviewId>} (hoặc \tcode{qa:upvote:<qId>}); nếu đã chọn thì \tcode{SREM}, ngược lại \tcode{SADD} và trả ngay \tcode{SCARD} đồng bộ về MongoDB.
+  \item \textbf{Đếm lượt đọc duy nhất (HyperLogLog):} Gọi \tcode{PFADD review:views:hll:<spuId> <userIdOrIp>} và \tcode{PFCOUNT} với bộ nhớ tối đa chỉ \tcode{12KB} RAM.
+  \item \textbf{Giới hạn câu trả lời Q\&A nguyên tử:} Khi thêm câu trả lời, dùng điều kiện MongoDB \tcode{{ 'answers.49': { $exists: false } }} để khóa cứng tối đa 50 câu trả lời/câu hỏi không bị race condition.
+\end{enumerate}
+
+\subsubsection{Sub-feature 6.3: Seller Central, Low Stock Alert \& State Machine Vận đơn}
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.92\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.8cm and 1.15cm,
+    st/.style={rectangle, draw=amzDark, fill=amzLightBg, rounded corners=4pt, minimum width=2.2cm, minimum height=0.75cm, align=center, font=\footnotesize\bfseries},
+    term/.style={st, draw=amzBlue, fill=amzBlue!10, double},
+    cancel/.style={st, draw=red!60!black, fill=red!8, double},
+    arr/.style={-{Stealth[length=2mm]}, thick, color=amzDark}
+  ]
+    \node[st] (conf) {CONFIRMED};
+    \node[st, right=of conf] (pack) {PACKING};
+    \node[st, right=of pack] (ship) {SHIPPING};
+    \node[term, right=of ship] (deliv) {DELIVERED};
+    \node[cancel, below=0.85cm of pack] (canc) {CANCELLED};
+
+    \draw[arr] (conf) -- node[above, font=\tiny] {Start packing} (pack);
+    \draw[arr] (pack) -- node[above, font=\tiny] {+ carrier, tracking} (ship);
+    \draw[arr] (ship) -- node[above, font=\tiny] {order.delivered} (deliv);
+    \draw[arr, color=red!60!black] (conf.south) |- node[pos=0.75, below, font=\tiny] {+ note, gRPC ReturnStock + refund} (canc.west);
+  \end{tikzpicture}%
+  }
+  \caption{State Machine nghiêm ngặt cho quy trình giao nhận Sub-Order tại Seller Central}
+\end{figure}
+
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Cảnh báo sắp hết kho:} Khi \tcode{available_stock <= low_stock_threshold}, \tcode{inventory-service} phát sự kiện \tcode{inventory.low_stock} và gắn cờ trên Seller Central.
+  \item \textbf{Chặn nhảy cóc / lùi trạng thái:} Mọi chuyển đổi ngoài bảng \tcode{SELLER_TRANSITIONS} đều bị từ chối với \tcode{400 INVALID_STATE_TRANSITION}.
+  \item \textbf{Ràng buộc theo bước:} \tcode{PACKING} $\rightarrow$ \tcode{SHIPPING} bắt buộc có \tcode{carrier} và \tcode{tracking_number}; \tcode{CONFIRMED} $\rightarrow$ \tcode{CANCELLED} bắt buộc có \tcode{note} $\ge 3$ ký tự, tự gọi gRPC \tcode{ReturnStock} và \tcode{refundPayment}.
+  \item \textbf{Đồng bộ Parent Order:} Khi mọi Sub-Order đều đạt \tcode{DELIVERED}, \tcode{deriveParentStatus} tự động chuyển Parent Order sang \tcode{COMPLETED}.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 5: FEATURE 7 - VOUCHERS & FLASH COUPONS
+% ============================================================================
+\newpage
+\section{Feature 7: Hệ thống Mã giảm giá, Voucher \& Flash Coupon}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Triển khai:} Mở rộng trực tiếp trong \textbf{\code{order-service}} (cổng \tcode{:4005}) để gắn giữ/hoàn lượt mã vào ngay trong Saga đặt hàng.
+  \item \textbf{Tính năng nổi bật:} Cộng dồn 2 tầng Voucher (\textit{Seller Voucher} + \textit{Platform Voucher}) và phòng vệ 2 tầng chống dùng lố \textbf{Flash Coupon}.
+  \item \textbf{Mã seed demo:} \tcode{WELCOME50K} (50.000đ toàn sàn), \tcode{FREESHIP} (giảm phí ship tới 100.000đ), \tcode{FLASH50} (50\% tối đa 500.000đ, giới hạn 5 lượt), \tcode{APPLE10} (10\% riêng Shop Apple).
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (Database \& Redis Design)}
+
+\subsubsection{NeonDB PostgreSQL --- Voucher Tables}
+Bổ sung cột \tcode{discount_amount NUMERIC(12,2) DEFAULT 0 CHECK (>= 0)} vào \tcode{sub_orders} và tạo 2 bảng mới trong \tcode{services/order-service/src/scripts/init-db.js}:
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{vouchers} (\code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính mã giảm giá \\
+  \hline
+  \tcode{code} & \tcode{VARCHAR(40)} & \tcode{UNIQUE NOT NULL} & Mã nhập (luôn UPPERCASE) \\
+  \hline
+  \tcode{title} & \tcode{VARCHAR(150)} & \tcode{NOT NULL} & Tên mô tả chương trình \\
+  \hline
+  \tcode{scope} & \tcode{VARCHAR(20)} & \tcode{CHECK IN ('PLATFORM','SELLER')} & Phạm vi toàn sàn hoặc riêng Shop \\
+  \hline
+  \tcode{seller_id} / \tcode{seller_name} & \tcode{UUID} / \tcode{VARCHAR(150)} & \tcode{NULL} nếu \tcode{PLATFORM} & Chủ sở hữu mã Shop \\
+  \hline
+  \tcode{discount_type} & \tcode{VARCHAR(20)} & \tcode{CHECK IN ('PERCENT','FIXED_AMOUNT','FREE_SHIPPING')} & Loại chiết khấu \\
+  \hline
+  \tcode{discount_value} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL CHECK (> 0)} & Phần trăm hoặc số tiền giảm \\
+  \hline
+  \tcode{max_discount_amount} & \tcode{NUMERIC(12,2)} & \tcode{CHECK (NULL OR > 0)} & Trần giảm tối đa cho \tcode{PERCENT} \\
+  \hline
+  \tcode{min_order_amount} & \tcode{NUMERIC(12,2)} & \tcode{DEFAULT 0 CHECK (>= 0)} & Giá trị đơn tối thiểu \\
+  \hline
+  \tcode{usage_limit} & \tcode{INT} & \tcode{NOT NULL CHECK (> 0)} & Tổng số lượt phát hành \\
+  \hline
+  \tcode{reserved_count} / \tcode{used_count} & \tcode{INT} & \tcode{DEFAULT 0}, \tcode{CHECK (reserved_count + used_count <= usage_limit)} & Số lượt đang giữ 15p và đã dùng \\
+  \hline
+  \tcode{per_user_limit} & \tcode{INT} & \tcode{DEFAULT 1 CHECK (> 0)} & Giới hạn lượt / mỗi người dùng \\
+  \hline
+  \tcode{starts_at} / \tcode{expires_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL} & Thời gian hiệu lực mã \\
+  \hline
+  \tcode{is_active} / \tcode{is_flash_coupon} & \tcode{BOOLEAN} & \tcode{DEFAULT TRUE / FALSE} & Cờ bật/tắt và cờ Flash Coupon \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_vouchers_active (is_active, scope, expires_at)}; Partial Index \tcode{idx_vouchers_seller (seller_id) WHERE seller_id IS NOT NULL}.} \\
+\end{longtable}
+}
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{voucher\_redemptions} (\code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính lượt dùng mã \\
+  \hline
+  \tcode{voucher_id} & \tcode{UUID} & \tcode{NOT NULL FK vouchers(id) ON DELETE CASCADE} & Tham chiếu mã giảm giá \\
+  \hline
+  \tcode{order_id} & \tcode{UUID} & \tcode{NOT NULL FK orders(id) ON DELETE CASCADE} & Đơn hàng áp dụng mã \\
+  \hline
+  \tcode{user_id} & \tcode{UUID} & \tcode{NOT NULL} & Khách hàng sử dụng mã \\
+  \hline
+  \tcode{discount_amount} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL CHECK (>= 0)} & Số tiền thực tế đã giảm \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(20)} & \tcode{DEFAULT 'RESERVED'}, \tcode{CHECK IN ('RESERVED','APPLIED','RELEASED')} & Vòng đời lượt mã trong Saga \\
+  \hline
+  \tcode{created_at} / \tcode{updated_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL DEFAULT NOW()} & Thời điểm giữ / cập nhật \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Constraints \& Indexes:} \tcode{UNIQUE (voucher_id, order_id)}; \tcode{idx_voucher_redemptions_user (voucher_id, user_id, status)}; \tcode{idx_voucher_redemptions_order (order_id)}.} \\
+\end{longtable}
+}
+
+\subsubsection{Upstash Redis Keys \& Lua Scripts}
+{\footnotesize
+\begin{longtable}{|L{4.8cm}|C{1.6cm}|C{1.8cm}|L{7.3cm}|}
+  \caption{Cấu trúc khóa Redis của tính năng Voucher \& Flash Coupon} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích \& Lua Script tương ứng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích \& Lua Script tương ứng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{voucher:rem:<voucherId>} & \tcode{STRING} & Đồng bộ DB & Số lượt còn lại trên RAM cho tầng chặn Flash Coupon (\tcode{claimVouchers} / \tcode{releaseVouchers}) \\
+  \hline
+  \tcode{voucher:lock:<voucherId>:<orderId>} & \tcode{STRING} & 24h (86400s) & Khóa idempotent ngăn trừ hoặc hoàn trùng lượt cho cùng một đơn hàng \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture \& Tích hợp Saga}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Voucher Engine (\tcode{voucher.service.js}, \tcode{voucher.controller.js}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \tcode{previewVouchers}: Gọi gRPC \tcode{GetSkuSnapshots} lấy giá chuẩn, kiểm tra điều kiện và tính trước tiền giảm không ghi DB.
+      \item \tcode{createVoucher} / \tcode{toggleVoucher}: Admin tạo mã \tcode{PLATFORM}, Seller bị ép tạo \tcode{SELLER}, đồng bộ ngay \tcode{voucher:rem:<id>} lên Redis.
+    \end{itemize}
+  \item \textbf{Tích hợp Saga (\tcode{order.saga.js}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \textit{Bước 3.5} (\tcode{RESERVE_VOUCHERS}): Chạy sau \tcode{RESERVE_STOCK}; nếu lỗi sẽ bù trừ nhả kho ngay. Nếu thành công ghi \tcode{discount_amount} xuống cả \tcode{orders} và từng \tcode{sub_orders}.
+      \item \textit{Thanh toán thành công} (\tcode{PAID}): Gọi \tcode{commitVouchersInTx} (\tcode{RESERVED} $\rightarrow$ \tcode{APPLIED}, \tcode{reserved_count - 1, used_count + 1}) và xóa khóa lock Redis.
+      \item \textit{Thất bại / Hủy / Hết hạn 15p:} Gọi \tcode{releaseVouchersInTx} (\tcode{RESERVED} $\rightarrow$ \tcode{RELEASED}) và \tcode{releaseVouchersRedis} để hoàn lượt mã.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.0cm}|L{3.5cm}|L{5.8cm}|}
+  \caption{REST API Endpoints của Feature 7 (Vouchers \& Flash Coupon --- Port 4005)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền / Middleware} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền / Middleware} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{GET} & \tcode{/api/orders/vouchers/available} & Public & Danh sách voucher đang mở kèm số lượt còn lại \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/vouchers/preview} & \tcode{verifyAccessToken} & Tính trước số tiền giảm chi tiết cho từng mã \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/vouchers/demo/reset} & Auth (dev/demo) & Reset \tcode{FLASH50} về 1 lượt để test tranh chấp \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/seller/vouchers} & \tcode{seller}, \tcode{admin} & Danh sách voucher đang quản lý kèm \tcode{used/limit} \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/seller/vouchers} & \tcode{seller}, \tcode{admin}, Limiter & Tạo voucher mới (Shop hoặc Toàn sàn) \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/orders/seller/vouchers/:id/toggle} & \tcode{seller}, \tcode{admin}, Limiter & Bật/tắt trạng thái \tcode{is_active} của voucher \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Trang \tcode{/checkout} (\tcode{app/checkout/page.jsx}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Ô nhập mã thủ công + thẻ voucher khả dụng bấm 1 chạm kèm số lượt còn lại.
+      \item Tự động gọi \tcode{POST /api/orders/vouchers/preview} cập nhật dòng \textit{Discount} mỗi khi giỏ hàng hoặc mã thay đổi.
+      \item Tích hợp \textbf{Demo Lab \#3 (Flash Coupon)} reset \tcode{FLASH50} về 1 lượt và bắn đồng thời $N$ đơn.
+    \end{itemize}
+  \item \textbf{\tcode{OrderView.jsx}:} Hiển thị huy hiệu các mã đã áp dụng và tiền giảm trên cả Parent Order và từng Sub-Order.
+  \item \textbf{\tcode{VouchersPanel.jsx}:} Dùng chung tại \tcode{/seller} (Seller tạo mã Shop) và \tcode{/account} (Admin tạo mã Toàn sàn / Freeship), cho phép bật/tắt nhanh từng mã.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 7.1: Cơ chế cộng dồn 2 tầng (Stackable) \& Phân bổ chiết khấu}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Giới hạn cộng dồn:} Mỗi đơn hàng áp tối đa \textbf{1 Platform Voucher} + tối đa \textbf{1 Seller Voucher cho mỗi Shop}.
+  \item \textbf{Bước 1 (Áp Seller Vouchers trước):} Tính chiết khấu trực tiếp lên \tcode{subtotal} (hoặc phí ship) của đúng Sub-Order thuộc Seller sở hữu mã.
+  \item \textbf{Bước 2 (Áp Platform Voucher sau):} Tính trên tổng tiền hàng còn lại (hoặc tổng phí ship còn lại đối với \tcode{FREE_SHIPPING}).
+  \item \textbf{Phân bổ tỷ lệ về Sub-Order:} Chia tiền giảm giá toàn sàn theo tỷ trọng \tcode{subtotal} của từng Sub-Order hợp lệ (phần dư làm tròn cộng vào Sub-Order cuối) để bảo toàn $\sum \text{sub\_order.total\_amount} = \text{order.total\_amount}$.
+\end{enumerate}
+
+\subsubsection{Sub-feature 7.2: Chống dùng lố lượt Flash Coupon 2 tầng}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Tầng 1 (Redis Lua \tcode{claimVouchers}):} Lazy warm-up qua \tcode{SET ... NX}, kiểm tra All-or-Nothing toàn bộ mã trong đơn; nếu hết lượt trả ngay \tcode{409 VOUCHER_EXHAUSTED} tại RAM (fail-open xuống DB nếu Redis lỗi).
+  \item \textbf{Tầng 2 (NeonDB Transaction):} Khóa dòng \tcode{SELECT * FROM vouchers WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE}, kiểm tra lại hạn sử dụng và \tcode{per_user_limit} trong \tcode{voucher_redemptions}.
+  \item \textbf{Ghi nhận hoặc hoàn tác:} Tăng \tcode{reserved_count} và chèn \tcode{voucher_redemptions (RESERVED)}; nếu DB thất bại lập tức gọi Lua \tcode{releaseVouchers} hoàn lại lượt trên Redis.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 6: FEATURE 8 - RETURNS, REFUNDS & A-TO-Z GUARANTEE
+% ============================================================================
+\newpage
+\section{Feature 8: Quy trình Trả hàng, Hoàn tiền \& Khiếu nại A-to-Z Guarantee}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Triển khai:} Mở rộng \textbf{\code{order-service}} (cổng \tcode{:4005}) kết hợp gRPC \tcode{ReturnStock} trên \textbf{\code{inventory-service}} và \tcode{refundPayment}.
+  \item \textbf{Phạm vi:} Yêu cầu trả hàng trong 14 ngày kèm mã RMA, gửi hàng hoàn, Seller duyệt/nhận hàng kèm tùy chọn nhập lại kho, hoàn tiền tự động và trọng tài \textbf{A-to-Z Guarantee} cho Admin.
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (Database Design)}
+Bảng \tcode{return_requests} trong NeonDB (\tcode{services/order-service/src/scripts/init-db.js}):
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{return\_requests} (\code{order-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính yêu cầu trả hàng \\
+  \hline
+  \tcode{rma_code} & \tcode{VARCHAR(32)} & \tcode{UNIQUE NOT NULL} & Mã nhãn trả hàng (\tcode{RMA-YYYYMMDD-4hex}) \\
+  \hline
+  \tcode{sub_order_id} / \tcode{parent_order_id} & \tcode{UUID} & \tcode{NOT NULL FK (ON DELETE CASCADE)} & Tham chiếu Sub-Order và Parent Order \\
+  \hline
+  \tcode{user_id} / \tcode{seller_id} & \tcode{UUID} & \tcode{NOT NULL} & Khách khiếu nại và Seller liên quan \\
+  \hline
+  \tcode{reason_code} & \tcode{VARCHAR(40)} & \tcode{CHECK IN ('DAMAGED','WRONG_ITEM','NOT_AS_DESCRIBED','MISSING_PARTS','CHANGED_MIND')} & Lý do trả hàng chuẩn hóa \\
+  \hline
+  \tcode{description} / \tcode{evidence_urls} & \tcode{TEXT} / \tcode{JSONB} & \tcode{description NOT NULL}, \tcode{DEFAULT '[]'} & Mô tả lỗi và tối đa 5 link ảnh \tcode{https://} \\
+  \hline
+  \tcode{status} & \tcode{VARCHAR(25)} & \tcode{DEFAULT 'REQUESTED'}, \tcode{CHECK IN (8 trạng thái)} & \tcode{REQUESTED}, \tcode{APPROVED}, \tcode{REJECTED}, \tcode{SHIPPED_BACK}, \tcode{RECEIVED}, \tcode{REFUNDED}, \tcode{DISPUTED}, \tcode{CLOSED_DENIED} \\
+  \hline
+  \tcode{refund_amount} / \tcode{refund_status} / \tcode{refund_id} & \tcode{NUMERIC(12,2)} / \tcode{VARCHAR} & \tcode{refund_amount >= 0} & Số tiền hoàn, trạng thái và mã giao dịch hoàn \\
+  \hline
+  \tcode{restock_items} & \tcode{BOOLEAN} & \tcode{NOT NULL DEFAULT FALSE} & Cờ nhập lại kho qua gRPC \tcode{ReturnStock} \\
+  \hline
+  \tcode{return_carrier} / \tcode{return_tracking_number} & \tcode{VARCHAR(100)} & Nullable & Đơn vị và mã vận đơn khách gửi trả \\
+  \hline
+  \tcode{seller_note} / \tcode{dispute_reason} / \tcode{admin_note} / \tcode{resolved_by} & \tcode{TEXT} / \tcode{UUID} & Nullable & Ghi chú Seller, lý do A-to-Z và phán quyết Admin \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \textbf{Unique Index} \tcode{uq_returns_one_per_sub_order (sub_order_id)}; \tcode{idx_returns_user}; \tcode{idx_returns_seller}; Partial Index \tcode{idx_returns_disputed WHERE status = 'DISPUTED'}.} \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture, State Machine \& Tích hợp gRPC}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Return State Machine (\tcode{return.stateMachine.js}):} Quy định \tcode{RETURN_WINDOW_DAYS = 14}, bảng chuyển trạng thái \tcode{RETURN_TRANSITIONS} và hàm kiểm định vận đơn \tcode{validateReturnShipment}.
+  \item \textbf{Controller (\tcode{return.controller.js}):} Khóa dòng \tcode{FOR UPDATE} ở mọi bước chuyển trạng thái, ghi vết \tcode{RETURN_REFUND} / \tcode{A_TO_Z_REFUND} (\tcode{COMPENSATED}) vào \tcode{order_saga_logs} và phát 6 sự kiện \tcode{return.*}.
+  \item \textbf{Tích hợp gRPC \tcode{ReturnStock}:} Khi \tcode{restock_items = true}, \tcode{inventory-service} khóa các SKU \tcode{ORDER BY sku_id FOR UPDATE}, chống lặp qua \tcode{inventory_ledger}, cộng lại \tcode{available_stock} và đồng bộ Redis bằng Lua \tcode{restockStock}.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.0cm}|L{3.1cm}|L{6.2cm}|}
+  \caption{REST API Endpoints của Feature 8 (Returns, Refunds \& A-to-Z --- Port 4005)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{POST} & \tcode{/api/orders/returns} & Customer (Auth) & Tạo yêu cầu trả hàng (\tcode{DELIVERED} \& $\le 14$ ngày) \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/returns/my} & Customer (Auth) & Danh sách yêu cầu trả hàng của tôi \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/orders/returns/:id/ship} & Customer (Auth) & Cập nhật đơn vị \& mã vận đơn gửi trả hàng \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/returns/:id/dispute} & Customer (Auth) & Mở khiếu nại A-to-Z (\tcode{REJECTED} $\rightarrow$ \tcode{DISPUTED}) \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/seller/returns} & \tcode{seller}, \tcode{admin} & Danh sách yêu cầu trả hàng gửi tới Shop \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/orders/seller/returns/:id/decision} & \tcode{seller}, \tcode{admin} & Seller duyệt (\tcode{approve}) hoặc từ chối (\tcode{reject}) \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/seller/returns/:id/receive} & \tcode{seller}, \tcode{admin} & Xác nhận nhận hàng, tùy chọn hoàn kho + hoàn tiền \\
+  \hline
+  \tcode{GET} & \tcode{/api/orders/admin/disputes} & \tcode{admin} & Danh sách khiếu nại A-to-Z đang chờ phân xử \\
+  \hline
+  \tcode{POST} & \tcode{/api/orders/admin/disputes/:id/resolve} & \tcode{admin} & Admin phán quyết \tcode{refund_customer} hoặc \tcode{deny_claim} \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{\tcode{ReturnSubOrderBox.jsx} (trong \tcode{/orders/[id]}):} Hiện trên Sub-Order \tcode{DELIVERED}; mở form chọn lý do + dán tối đa 5 ảnh \tcode{https://}, hiện mã RMA, ô nhập vận đơn khi \tcode{APPROVED}, và nút khiếu nại \textbf{A-to-Z Guarantee} khi bị \tcode{REJECTED}.
+  \item \textbf{\tcode{SellerReturnsPanel.jsx} (trong \tcode{/seller}):} Sắp xếp ưu tiên các đơn cần xử lý (\tcode{REQUESTED}, \tcode{SHIPPED_BACK}, \tcode{DISPUTED}); cho phép duyệt/từ chối và xác nhận nhận hàng kèm ô tích \textit{``Items intact --- return to stock''}.
+  \item \textbf{\tcode{AdminDisputesPanel.jsx} (trong \tcode{/account} cho Admin):} Tổng hợp lý do khách, ghi chú từ chối của Seller và lý do A-to-Z để Admin ra phán quyết hoàn tiền hoặc bác đơn.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 8.1: Return State Machine \& Quy tắc kiểm định 14 ngày}
+\begin{figure}[htbp]
+  \centering
+  \resizebox{0.95\linewidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.65cm and 0.9cm,
+    st/.style={rectangle, draw=amzDark, fill=amzLightBg, rounded corners=3pt, minimum width=2.25cm, minimum height=0.72cm, align=center, font=\scriptsize\bfseries},
+    term/.style={st, draw=green!50!black, fill=green!10, double},
+    deny/.style={st, draw=red!60!black, fill=red!8, double},
+    arr/.style={-{Stealth[length=2mm]}, thick, color=amzDark}
+  ]
+    \node[st] (req) {REQUESTED};
+    \node[st, right=of req] (app) {APPROVED};
+    \node[st, right=of app] (ship) {SHIPPED\_BACK};
+    \node[term, right=of ship] (ref) {REFUNDED};
+
+    \node[st, below=0.85cm of app] (rej) {REJECTED};
+    \node[st, right=of rej] (disp) {DISPUTED};
+    \node[deny, right=of disp] (closed) {CLOSED\_DENIED};
+
+    \draw[arr] (req) -- node[above, font=\tiny] {Approve (RMA)} (app);
+    \draw[arr] (app) -- node[above, font=\tiny] {Tracking} (ship);
+    \draw[arr] (ship) -- node[above, font=\tiny] {Receive + Refund} (ref);
+
+    \draw[arr, color=red!60!black] (req.south) |- node[pos=0.75, below, font=\tiny] {Reject + note} (rej.west);
+    \draw[arr] (rej) -- node[above, font=\tiny] {A-to-Z Claim} (disp);
+    \draw[arr, color=green!50!black] (disp.north) -- ++(0,0.22) -| node[pos=0.25, above, font=\tiny] {Admin: Customer wins} (ref.south);
+    \draw[arr, color=red!60!black] (disp) -- node[above, font=\tiny] {Deny claim} (closed);
+  \end{tikzpicture}%
+  }
+  \caption{Return \& A-to-Z Guarantee State Machine tại \code{order-service}}
+\end{figure}
+
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item Khóa dòng \tcode{sub_orders FOR UPDATE}, kiểm tra \tcode{status === 'DELIVERED'} (sai trả \tcode{409 NOT_DELIVERED}) và \tcode{elapsedMs <= 14 days} (quá hạn trả \tcode{409 RETURN_WINDOW_EXPIRED}).
+  \item Sinh mã \tcode{RMA-YYYYMMDD-<4hex>}, chốt \tcode{refund_amount = sub_order.total_amount} (đã trừ voucher) và tạo bản ghi \tcode{REQUESTED} (bắt lỗi \tcode{23505} nếu đã tồn tại).
+  \item Seller duyệt (\tcode{APPROVED}) $\rightarrow$ Khách cập nhật vận đơn (\tcode{SHIPPED_BACK}) $\rightarrow$ Seller xác nhận nhận hàng và hoàn tiền (\tcode{REFUNDED}).
+\end{enumerate}
+
+\subsubsection{Sub-feature 8.2: Hoàn kho gRPC \& Trọng tài A-to-Z Guarantee}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Nhánh hoàn hàng thường:} Seller chọn \tcode{restock_items = true} (hàng còn nguyên vẹn) sẽ gọi gRPC \tcode{ReturnStock} cộng lại kho; sau đó gọi \tcode{refundPayment} (\tcode{mock} hoàn tức thì, \tcode{stripe} gọi \tcode{POST /v1/refunds}, \tcode{vnpay} ghi \tcode{REFUND_PENDING}).
+  \item \textbf{Nhánh tranh chấp A-to-Z:} Nếu Seller từ chối (\tcode{REJECTED}), khách mở khiếu nại (\tcode{DISPUTED}); Admin phán quyết \tcode{refund_customer} (cưỡng chế hoàn tiền không nhập lại kho) hoặc \tcode{deny_claim} (\tcode{CLOSED_DENIED}), lưu \tcode{resolved_by} và \tcode{admin_note}.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 7: FEATURE 9 - REAL-TIME NOTIFICATIONS (SSE) & BACK-IN-STOCK
+% ============================================================================
+\newpage
+\section{Feature 9: Trung tâm Thông báo Thời gian thực (SSE) \& Back-in-Stock Alert}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Dịch vụ mới:} \tcode{services/notification-service} chạy độc lập trên cổng \tcode{4007} để giữ kết nối \textbf{Server-Sent Events (SSE)} dài hạn mà không ảnh hưởng các dịch vụ giao dịch.
+  \item \textbf{Phạm vi:} Hộp thư thông báo thời gian thực cho 13 loại sự kiện toàn hệ thống và danh sách theo dõi có hàng lại (\textit{Back-in-Stock Alert}).
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (Database Design)}
+Khởi tạo tại \tcode{services/notification-service/src/scripts/init-db.js} trên NeonDB PostgreSQL:
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
+  \caption{Schema bảng \code{notifications} \& \code{stock\_watches} (\code{notification-service})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc (Constraints)} & \textbf{Mô tả} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{notifications} (Hộp thư thông báo)}}} \\
+  \hline
+  \tcode{id} & \tcode{UUID} & \tcode{PRIMARY KEY DEFAULT gen_random_uuid()} & Khóa chính thông báo \\
+  \hline
+  \tcode{user_id} & \tcode{UUID} & \tcode{NOT NULL} & Người nhận thông báo \\
+  \hline
+  \tcode{type} & \tcode{VARCHAR(40)} & \tcode{NOT NULL} & \tcode{ORDER_PAID}, \tcode{ORDER_STATUS}, \tcode{RETURN_UPDATE}, \tcode{A_TO_Z}, \tcode{BACK_IN_STOCK}, \tcode{LOW_STOCK}, \tcode{REVIEW_REPLY}, \tcode{QA_ANSWER} \\
+  \hline
+  \tcode{title} / \tcode{body} / \tcode{link} & \tcode{VARCHAR} / \tcode{TEXT} & \tcode{title, body NOT NULL} & Tiêu đề, nội dung và đường dẫn đích \\
+  \hline
+  \tcode{is_read} & \tcode{BOOLEAN} & \tcode{NOT NULL DEFAULT FALSE} & Trạng thái đã đọc / chưa đọc \\
+  \hline
+  \tcode{dedupe_key} & \tcode{VARCHAR(160)} & Nullable & Khóa chống gửi trùng thông báo \\
+  \hline
+  \tcode{created_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL DEFAULT NOW()} & Thời điểm phát sinh \\
+  \hline
+  \multicolumn{4}{|l|}{\cellcolor{amzLightBg!60}\textit{\textbf{Bảng \code{stock\_watches} (Danh sách chờ có hàng lại)}}} \\
+  \hline
+  \tcode{id} / \tcode{user_id} & \tcode{UUID} & \tcode{PK}; \tcode{user_id NOT NULL} & Bản ghi theo dõi và khách đăng ký \\
+  \hline
+  \tcode{sku_id} / \tcode{spu_id} & \tcode{VARCHAR(64)} & \tcode{NOT NULL}, \tcode{UNIQUE (user_id, sku_id)} & Sản phẩm và biến thể đang theo dõi \\
+  \hline
+  \tcode{product_title} / \tcode{variant_label} & \tcode{VARCHAR} & \tcode{product_title NOT NULL} & Thông tin hiển thị khi báo có hàng \\
+  \hline
+  \tcode{status} / \tcode{notified_at} & \tcode{VARCHAR(20)} / \tcode{TIMESTAMPTZ} & \tcode{DEFAULT 'WAITING'}, \tcode{CHECK IN ('WAITING','NOTIFIED')} & Trạng thái chờ / đã thông báo \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Indexes:} \tcode{idx_notifications_user (user_id, created_at DESC)}; \textbf{Partial Unique} \tcode{uq_notifications_dedupe ON (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL}; \textbf{Partial Index} \tcode{idx_stock_watches_sku (sku_id) WHERE status = 'WAITING'}.} \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture, SSE Hub \& Dual Event Ingestion}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{SSE Hub đa tab (\tcode{src/services/sse.hub.js}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Giữ \tcode{Map<userId, Set<Express.Response>>} trên RAM để đẩy đồng thời tới mọi tab của cùng 1 người dùng.
+      \item Thiết lập header SSE chuẩn (\tcode{text/event-stream}, \tcode{no-cache}, \tcode{keep-alive}, \tcode{X-Accel-Buffering: no}), gửi \tcode{event: connected} và heartbeat \tcode{: ping} mỗi \textbf{25 giây}, tự dọn dẹp khi nhận \tcode{req.on('close')}.
+    \end{itemize}
+  \item \textbf{Xác thực SSE (\tcode{auth.middleware.js}):} Hỗ trợ đọc JWT từ cả \tcode{Authorization: Bearer} lẫn query \tcode{?token=<accessToken>} (vì \tcode{EventSource} chuẩn trình duyệt không gửi được custom header).
+  \item \textbf{Tiếp nhận sự kiện kép (Dual Event Ingestion):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \textit{RabbitMQ (\tcode{notification.messaging.js}):} Queue \tcode{q.notification.events} ràng buộc tới \tcode{x.domain.events} với wildcard \tcode{#}.
+      \item \textit{HTTP nội bộ dự phòng (\tcode{POST /internal/events}):} Bảo vệ tùy chọn bằng \tcode{x-internal-key}; các dịch vụ \tcode{order}, \tcode{inventory}, \tcode{review} tự gửi fire-and-forget (timeout 2s) khi chạy local không có RabbitMQ.
+    \end{itemize}
+  \item \textbf{13 Routing Keys được hỗ trợ:} \tcode{order.paid}, \tcode{order.sub_order.status_changed}, \tcode{return.requested}, \tcode{return.approved}, \tcode{return.rejected}, \tcode{return.shipped_back}, \tcode{return.refunded}, \tcode{return.disputed}, \tcode{return.dispute_resolved}, \tcode{inventory.low_stock}, \tcode{inventory.back_in_stock}, \tcode{review.replied}, \tcode{qa.answered}.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.0cm}|L{3.1cm}|L{6.2cm}|}
+  \caption{REST \& SSE API Endpoints của Feature 9 (\code{notification-service} --- Port 4007)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{GET} & \tcode{/health}, \tcode{/api/notifications/health} & Public & Kiểm tra trạng thái dịch vụ \& kết nối NeonDB \\
+  \hline
+  \tcode{GET} & \tcode{/api/notifications/stream} & Auth (Header / \tcode{?token=}) & Mở luồng \textbf{SSE} nhận thông báo thời gian thực \\
+  \hline
+  \tcode{GET} & \tcode{/api/notifications} & Auth & Lấy danh sách thông báo gần nhất (\tcode{?limit=25}) + \tcode{unread_count} \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/notifications/:id/read} & Auth & Đánh dấu 1 thông báo là đã đọc \\
+  \hline
+  \tcode{POST} & \tcode{/api/notifications/read-all} & Auth & Đánh dấu toàn bộ thông báo là đã đọc \\
+  \hline
+  \tcode{GET} & \tcode{/api/notifications/watches} & Auth & Danh sách các SKU đang theo dõi có hàng lại \\
+  \hline
+  \tcode{POST} & \tcode{/api/notifications/watches} & Auth & Đăng ký (upsert về \tcode{WAITING}) theo dõi 1 SKU \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/notifications/watches/:skuId} & Auth & Hủy theo dõi có hàng lại cho 1 SKU \\
+  \hline
+  \tcode{POST} & \tcode{/internal/events} & \tcode{x-internal-key} & Endpoint nội bộ nhận sự kiện khi không dùng RabbitMQ \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{\tcode{NotificationBell.jsx} (gắn trong \tcode{PageShell.jsx} \& \tcode{account/page.jsx}):}
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Tải hộp thư ban đầu (\tcode{GET /api/notifications?limit=25}) và mở kết nối \tcode{new EventSource(.../stream?token=...)}.
+      \item Khi có sự kiện \tcode{notification}: chèn lên đầu danh sách, tăng badge đỏ \tcode{unread_count} và hiển thị toast nổi \tcode{5.5 giây}.
+      \item Bấm thông báo sẽ tự gọi đánh dấu đã đọc và điều hướng thẳng tới \tcode{notif.link}.
+    \end{itemize}
+  \item \textbf{Trang sản phẩm \tcode{/products/[spuId]}:} Truy vấn danh sách \tcode{WAITING} từ \tcode{GET /api/notifications/watches}; với biến thể hết hàng (\tcode{available_stock <= 0}), hiển thị nút bật/tắt \textit{``Notify me when back in stock''} / \textit{``Watching (cancel)''}.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 9.1: Deduplication \& Đẩy thông báo SSE nguyên tử}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \tcode{createNotification} thực thi \tcode{INSERT INTO notifications ... ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING *}.
+  \item Nhờ Partial Unique Index, các sự kiện trùng lặp (VD: \tcode{low_stock:<skuId>:<YYYY-MM-DDTHH>} giới hạn 1 cảnh báo/giờ) bị loại ngay ở tầng DB.
+  \item Chỉ khi thực sự có dòng mới được chèn, hàm mới gọi \tcode{pushToUser(userId, 'notification', notif)} phát SSE tới tất cả tab đang mở.
+\end{enumerate}
+
+\subsubsection{Sub-feature 9.2: Cơ chế phát hiện \& Kích hoạt Back-in-Stock Alert}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Phát hiện chuyển biên tại \tcode{inventory-service}:} Trong cả \tcode{restockSku} và \tcode{releaseReservation}, kiểm tra điều kiện \tcode{available_stock - delta === 0 && available_stock > 0}.
+  \item \textbf{Phát sự kiện:} Ngay khi tồn kho tăng từ $0 \rightarrow >0$, phát sự kiện \tcode{inventory.back_in_stock} sang \tcode{notification-service}.
+  \item \textbf{Khớp nguyên tử \& Fan-out SSE:} Chạy câu lệnh cập nhật nguyên tử chuyển toàn bộ bản ghi \tcode{WAITING} sang \tcode{NOTIFIED} (chống gửi lặp) rồi fan-out thông báo \tcode{BACK_IN_STOCK} tức thì:
+\end{enumerate}
+\begin{lstlisting}[language=SQL, caption={Cap nhat nguyen tu danh sach cho Back-in-Stock (notification.service.js)}]
+UPDATE stock_watches
+SET status = 'NOTIFIED', notified_at = NOW()
+WHERE sku_id = $1 AND status = 'WAITING'
+RETURNING id, user_id, sku_id, spu_id, product_title, variant_label;
+\end{lstlisting}
+
+% ============================================================================
+% SECTION 8: CONCLUSION
+% ============================================================================
+\newpage
+\section{Kết luận}
+
+Qua 6 trọng yếu (Features 1, 5, 6, 7, 8 và 9), hệ thống Amazon Clone đã triển khai hoàn chỉnh một kiến trúc thương mại điện tử phân tán có độ tin cậy cao:
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Bảo mật \& Phiên hiện đại:} Dual-Token (RAM + \tcode{httpOnly} Cookie), Refresh Token Rotation nguyên tử với Reuse Detection, Sliding Window Rate Limiting kép và RBAC kiểm tra tươi từ DB.
+  \item \textbf{Kiểm soát đồng thời \& Giao dịch phân tán:} Phòng vệ 2 tầng (Redis Lua $<1\text{ms}$ + PostgreSQL Optimistic/Pessimistic Locking) cho cả Flash Sale lẫn Flash Coupon; Idempotency Key; Saga Orchestration với Compensating Transactions; và cơ chế giữ hàng 15 phút Dual-Trigger (RabbitMQ DLX + Background Sweeper).
+  \item \textbf{Tính toàn vẹn nghiệp vụ \& Trải nghiệm thời gian thực:} Hai State Machine nghiêm ngặt cho vận đơn Seller và quy trình Trả hàng/A-to-Z Guarantee; Polyglot Persistence (NeonDB + MongoDB Atlas + Upstash Redis + Cloudflare R2); và trung tâm thông báo thời gian thực qua SSE kết hợp Dual Event Ingestion.
+\end{itemize}
+
+\end{document}
