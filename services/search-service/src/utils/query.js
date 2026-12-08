@@ -12,3 +12,10 @@ export const parsePagination = ({ page = 1, limit = 20 } = {}) => {
   if (l > 50) l = 50;
   return { page: p, limit: l };
 };
+
+// "Dell,Asus" hoac ?brand=Dell&brand=Asus -> ['Dell', 'Asus']
+export const parseList = (value) => {
+  if (!value) return [];
+  const arr = Array.isArray(value) ? value : String(value).split(',');
+  return arr.map((v) => String(v).trim()).filter((v) => v !== '').slice(0, 20);
+};

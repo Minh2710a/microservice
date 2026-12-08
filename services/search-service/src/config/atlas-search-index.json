@@ -6,16 +6,16 @@
       "fields": {
         "name": [
           { "type": "string", "analyzer": "lucene.standard" },
-          { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15 }
+          { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15, "foldDiacritics": true }
         ],
         "description": { "type": "string" },
-        "brand": [{ "type": "stringFacet" }, { "type": "string" }],
-        "category": { "type": "stringFacet" },
+        "brand": [{ "type": "token" }, { "type": "string" }],
+        "category": { "type": "token" },
         "attributes": {
           "type": "document",
-          "fields": { "ram": { "type": "stringFacet" } }
+          "fields": { "ram": { "type": "token" } }
         },
-        "price": { "type": "numberFacet" }
+        "price": { "type": "number" }
       }
     }
   }
