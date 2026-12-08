@@ -18,6 +18,13 @@ export const loadProto = (file) =>
     })
   );
 
+// mac dinh grpc-js cho toi 120s moi thu ket noi lai,
+// giam xuong de catalog/inventory song lai thi cart dung duoc ngay
+export const CHANNEL_OPTIONS = {
+  'grpc.initial_reconnect_backoff_ms': 500,
+  'grpc.max_reconnect_backoff_ms': 5000,
+};
+
 export const GRPC_TIMEOUT_MS = Number(process.env.GRPC_TIMEOUT_MS) || 2000;
 export const deadline = () => new Date(Date.now() + GRPC_TIMEOUT_MS);
 
