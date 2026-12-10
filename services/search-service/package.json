@@ -8,6 +8,7 @@
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "create-index": "node src/scripts/create-search-index.js",
+    "seed": "node src/scripts/seed-products.js",
     "build-fbt": "node src/jobs/build-frequently-bought.js"
   },
   "dependencies": {
