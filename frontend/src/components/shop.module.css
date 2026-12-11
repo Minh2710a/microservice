@@ -1,0 +1,198 @@
+/* css cho trang cart va search */
+
+.list {
+  padding: 4px 24px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid #eceee9;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.row h3 {
+  font-size: 15px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cdd1d1;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.qty button {
+  border: 0;
+  background: #f4f5f1;
+  width: 28px;
+  height: 28px;
+}
+
+.qty span {
+  min-width: 30px;
+  text-align: center;
+}
+
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #007185;
+  font-size: 12px;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.price {
+  font-weight: 700;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #fff8e6;
+  border: 1px solid #e3b23c;
+  border-radius: 8px;
+  padding: 10px 16px;
+  margin-bottom: 10px;
+}
+
+.section {
+  margin-top: 28px;
+}
+
+.section h2 {
+  margin-bottom: 12px;
+}
+
+/* search */
+
+.searchBox {
+  position: relative;
+  max-width: 560px;
+  margin-bottom: 24px;
+}
+
+.searchBox form {
+  display: flex;
+  gap: 8px;
+}
+
+.searchBox input {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1px solid #cdd1d1;
+  border-radius: 6px;
+}
+
+.dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 4px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #e1e3df;
+  border-radius: 6px;
+  z-index: 10;
+}
+
+.dropdown li {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.dropdown li:hover {
+  background: #f4f5f1;
+}
+
+.dropdownTitle {
+  font-size: 11px;
+  color: #7a827c;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.sidebar {
+  padding: 16px 20px;
+}
+
+.sidebar label {
+  display: block;
+  padding: 2px 0;
+}
+
+.group {
+  margin-bottom: 14px;
+}
+
+.group b {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.muted {
+  color: #7a827c;
+  font-size: 12px;
+}
+
+/* so luong tren link Cart */
+.badge {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  margin-left: 4px;
+  border-radius: 10px;
+  background: #f08804;
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
