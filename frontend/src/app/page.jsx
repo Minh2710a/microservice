@@ -23,7 +23,7 @@ export default function HomePage() {
   return <div className="site">
     <header className="site-header"><div className="header-inner">
       <div className="brand"><AmazonLogo width={110} height={34}/><span className="brand-label">PROJECT PREVIEW</span></div>
-      <nav aria-label="Main navigation"><Link href="/" aria-current="page">Your account</Link><Link href="/orders">Orders</Link><Link href="/checkout">Checkout</Link></nav>
+      <nav aria-label="Main navigation"><Link href="/" aria-current="page">Your account</Link><Link href="/search">Search</Link><Link href="/cart">Cart</Link><Link href="/orders">Orders</Link><Link href="/checkout">Checkout</Link></nav>
       {loading ? <span className="header-note" role="status">Checking session…</span> : user ? <button className="header-button" onClick={signout}>Sign out ↗</button> : <Link className="header-button" href="/signin">Sign in ↗</Link>}
     </div></header>
     <main className="dashboard">
