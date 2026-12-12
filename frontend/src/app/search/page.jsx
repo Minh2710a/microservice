@@ -7,6 +7,7 @@ import SearchBar from '@/components/search/SearchBar';
 import FacetSidebar from '@/components/search/FacetSidebar';
 import SearchResults from '@/components/search/SearchResults';
 import { searchProducts } from '@/lib/searchApi';
+import { useCart } from '@/context/CartContext';
 import { getErrorMessage } from '@/lib/format';
 import styles from '@/components/shop.module.css';
 
@@ -19,6 +20,7 @@ const toList = (value) => (value ? value.split(',').filter((v) => v !== '') : []
 function SearchContent() {
   const router = useRouter();
   const params = useSearchParams();
+  const { error: cartError } = useCart();
 
   const q = params.get('q') || '';
   const page = Number(params.get('page')) || 1;
@@ -80,6 +82,7 @@ function SearchContent() {
       <SearchBar initialQuery={q} onSearch={handleSearch} />
 
       {error && <div className={styles.alert}>{error}</div>}
+      {cartError && <div className={styles.alert}>{cartError}</div>}
 
       <div className={styles.layout}>
         <FacetSidebar facets={data.facets} selected={selected} onChange={handleFilter} />
