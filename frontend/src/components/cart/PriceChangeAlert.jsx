@@ -1,8 +1,30 @@
 'use client';
 
-// vd: "Giá của sản phẩm X trong giỏ hàng đã thay đổi từ 500.000đ thành 550.000đ"
+import { useCart } from '@/context/CartContext';
+import { formatPrice } from '@/lib/format';
+import styles from '@/components/shop.module.css';
+
 // alert.type: PRICE_CHANGED, OUT_OF_STOCK, INSUFFICIENT_STOCK
-// TODO: hien noi dung theo type, PRICE_CHANGED thi co nut Accept -> acceptPriceChanges()
 export default function PriceChangeAlert({ alert }) {
-  return <div>{alert.type}</div>;
+  const { acceptPriceChanges } = useCart();
+
+  let message = '';
+  if (alert.type === 'PRICE_CHANGED') {
+    message = `Giá của sản phẩm ${alert.name} trong giỏ hàng đã thay đổi từ ${formatPrice(alert.oldPrice)} thành ${formatPrice(alert.newPrice)}`;
+  } else if (alert.type === 'OUT_OF_STOCK') {
+    message = `Sản phẩm ${alert.name} đã hết hàng`;
+  } else {
+    message = `Sản phẩm ${alert.name} chỉ còn ${alert.available} cái`;
+  }
+
+  return (
+    <div role="alert" className={styles.alert}>
+      <span>{message}</span>
+      {alert.type === 'PRICE_CHANGED' && (
+        <button className="button secondary" onClick={acceptPriceChanges}>
+          Accept
+        </button>
+      )}
+    </div>
+  );
 }
