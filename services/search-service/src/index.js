@@ -1,11 +1,9 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import searchRoutes from './routes/search.routes.js';
 import { testMongoConnection } from './config/mongo.js';
 import { testRedisConnection } from './config/redis.js';
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4003;

@@ -1,11 +1,9 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import dotenv from 'dotenv';
 import cartRoutes from './routes/cart.routes.js';
 import { testRedisConnection } from './config/redis.js';
-
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4004;
