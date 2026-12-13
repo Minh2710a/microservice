@@ -18,3 +18,6 @@ export const timeAgo = (isoString) => {
   return `${days} day${days > 1 ? 's' : ''} ago`;
 };
 
+
+// 15990000 -> "15.990.000đ"
+export const formatPrice = (price) => Number(price || 0).toLocaleString('vi-VN') + 'đ';

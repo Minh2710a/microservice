@@ -1,0 +1,10 @@
+[
+  { "sku": "LAP-DELL-01", "name": "Dell Inspiron 15", "description": "Laptop van phong, man 15.6 inch", "brand": "Dell", "category": "laptop", "attributes": { "ram": "8GB" }, "price": 15990000 },
+  { "sku": "LAP-DELL-02", "name": "Dell XPS 13", "description": "Laptop mong nhe cao cap", "brand": "Dell", "category": "laptop", "attributes": { "ram": "16GB" }, "price": 38990000 },
+  { "sku": "LAP-ASUS-01", "name": "Asus Vivobook 15", "description": "Laptop hoc tap, man 15.6 inch", "brand": "Asus", "category": "laptop", "attributes": { "ram": "16GB" }, "price": 17490000 },
+  { "sku": "LAP-LEN-01", "name": "Lenovo ThinkPad E14", "description": "Laptop doanh nhan ben bi", "brand": "Lenovo", "category": "laptop", "attributes": { "ram": "8GB" }, "price": 21490000 },
+  { "sku": "LAP-HP-01", "name": "HP Pavilion 14", "description": "Laptop gia re cho sinh vien", "brand": "HP", "category": "laptop", "attributes": { "ram": "8GB" }, "price": 14490000 },
+  { "sku": "LAP-APL-01", "name": "MacBook Air M3", "description": "Laptop Apple chip M3", "brand": "Apple", "category": "laptop", "attributes": { "ram": "16GB" }, "price": 27990000 },
+  { "sku": "ACC-MOU-01", "name": "Chuot Logitech M331", "description": "Chuot khong day silent", "brand": "Logitech", "category": "accessory", "attributes": {}, "price": 390000 },
+  { "sku": "ACC-BAG-01", "name": "Balo laptop 15.6 inch", "description": "Balo chong soc cho laptop", "brand": "Tomtoc", "category": "accessory", "attributes": {}, "price": 690000 }
+]

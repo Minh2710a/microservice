@@ -1,0 +1,24 @@
+{
+  "name": "search-service",
+  "version": "1.0.0",
+  "description": "Amazon Clone Search & Recommendation Microservice (MongoDB Atlas Search + Redis)",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "create-index": "node src/scripts/create-search-index.js",
+    "seed": "node src/scripts/seed-products.js",
+    "build-fbt": "node src/jobs/build-frequently-bought.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "ioredis": "^5.4.2",
+    "mongodb": "^6.12.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "products_search",
+  "definition": {
+    "mappings": {
+      "dynamic": false,
+      "fields": {
+        "name": [
+          { "type": "string", "analyzer": "lucene.standard" },
+          { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15, "foldDiacritics": true }
+        ],
+        "description": { "type": "string" },
+        "brand": [{ "type": "token" }, { "type": "string" }],
+        "category": { "type": "token" },
+        "attributes": {
+          "type": "document",
+          "fields": { "ram": { "type": "token" } }
+        },
+        "price": { "type": "number" }
+      }
+    }
+  }
+}

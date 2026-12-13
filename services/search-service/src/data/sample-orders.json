@@ -1,0 +1,9 @@
+[
+  ["LAP-DELL-01", "ACC-MOU-01", "ACC-BAG-01"],
+  ["LAP-DELL-02", "ACC-MOU-01"],
+  ["LAP-ASUS-01", "ACC-BAG-01"],
+  ["LAP-ASUS-01", "ACC-MOU-01", "ACC-BAG-01"],
+  ["LAP-HP-01", "ACC-BAG-01"],
+  ["LAP-APL-01", "ACC-MOU-01"],
+  ["LAP-LEN-01", "ACC-MOU-01", "ACC-BAG-01"]
+]
