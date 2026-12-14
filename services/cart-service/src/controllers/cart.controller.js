@@ -3,7 +3,7 @@ import * as mergeService from '../services/merge.service.js';
 import * as saveForLaterService from '../services/saveForLater.service.js';
 import * as priceDriftService from '../services/priceDrift.service.js';
 import { savedKey } from '../utils/cartKeys.js';
-import { GUEST_COOKIE } from '../middleware/identity.middleware.js';
+import { GUEST_COOKIE, getGuestCookieOptions } from '../middleware/identity.middleware.js';
 
 // api nao cung tra ve ca gio hang moi, frontend chi can set lai state
 // { items, saved, alerts }
@@ -62,8 +62,12 @@ export const addItem = async (req, res, next) => {
     } else if (prices) {
       // catalog chay nhung khong co sp nay
       return res.status(404).json({ success: false, message: 'Product not found' });
-    } else if (process.env.NODE_ENV !== 'production' && req.body.name && req.body.price) {
-      // catalog-service chua chay: luc dev cho lay tam tu body de test
+    } else if (
+      (process.env.NODE_ENV !== 'production' || process.env.ALLOW_CLIENT_ITEM_FALLBACK === 'true') &&
+      req.body.name &&
+      req.body.price
+    ) {
+      // catalog-service chua chay: cho phep lay tam tu body khi dev hoac bat ALLOW_CLIENT_ITEM_FALLBACK
       name = req.body.name;
       price = Number(req.body.price);
     } else {
@@ -104,7 +108,7 @@ export const mergeGuestCart = async (req, res, next) => {
   try {
     if (req.guestId) {
       await mergeService.mergeGuestIntoUser(req.guestId, req.cartOwner.id);
-      res.clearCookie(GUEST_COOKIE);
+      res.clearCookie(GUEST_COOKIE, getGuestCookieOptions());
     }
     await sendCart(req, res);
   } catch (err) {

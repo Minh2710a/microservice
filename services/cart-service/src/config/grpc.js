@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as grpc from '@grpc/grpc-js';
@@ -5,8 +6,11 @@ import * as protoLoader from '@grpc/proto-loader';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// file .proto de chung o thu muc proto/ ngoai cung
-export const PROTO_DIR = path.resolve(__dirname, '../../../../proto');
+// Ho tro ca monorepo (../../../../proto) va standalone deploy tren Railway (../../proto)
+const monorepoProtoDir = path.resolve(__dirname, '../../../../proto');
+const localProtoDir = path.resolve(__dirname, '../../proto');
+export const PROTO_DIR =
+  process.env.PROTO_DIR || (fs.existsSync(monorepoProtoDir) ? monorepoProtoDir : localProtoDir);
 
 export const loadProto = (file) =>
   grpc.loadPackageDefinition(

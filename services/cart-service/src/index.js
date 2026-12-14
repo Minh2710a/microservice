@@ -9,9 +9,25 @@ const app = express();
 const PORT = process.env.PORT || 4004;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
+if (process.env.TRUST_PROXY || process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+}
+
+const allowedOrigins = [
+  ...CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean),
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+
 app.use(
   cors({
-    origin: [CLIENT_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      }
+    },
     credentials: true, // can de gui cookie guest
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

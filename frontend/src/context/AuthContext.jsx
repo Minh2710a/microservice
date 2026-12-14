@@ -13,10 +13,11 @@ export const AuthProvider = ({ children }) => {
   // Set or clear the auth_session cookie for Next.js middleware detection
   const setAuthSessionCookie = (active) => {
     if (typeof document !== 'undefined') {
+      const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
       if (active) {
-        document.cookie = 'auth_session=1; path=/; max-age=604800; SameSite=Lax';
+        document.cookie = `auth_session=1; path=/; max-age=604800; SameSite=Lax${secureFlag}`;
       } else {
-        document.cookie = 'auth_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax';
+        document.cookie = `auth_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; SameSite=Lax${secureFlag}`;
       }
     }
   };
