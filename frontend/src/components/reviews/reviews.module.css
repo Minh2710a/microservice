@@ -7,7 +7,7 @@
 }
 
 .starsBack {
-  color: #d5d9d9;
+  color: rgba(148, 163, 184, 0.45);
 }
 
 .starsFront {
@@ -15,7 +15,7 @@
   inset: 0 auto 0 0;
   overflow: hidden;
   white-space: nowrap;
-  color: #f0a30a;
+  color: #f59e0b;
 }
 
 .summary {
@@ -23,42 +23,52 @@
   grid-template-columns: 200px 1fr;
   gap: 28px;
   align-items: center;
-  padding: 10px 0 18px;
+  padding: 12px 0 20px;
 }
 
 .avg {
-  font-size: 44px;
+  font-size: 46px;
   font-weight: 700;
   line-height: 1;
+  color: #0f172a;
 }
 
 .ratingRow {
   display: grid;
-  grid-template-columns: 38px 1fr 46px;
+  grid-template-columns: 42px 1fr 48px;
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  padding: 3px 0;
+  padding: 5px 10px;
+  border-radius: 9999px;
   background: none;
   border: 0;
   width: 100%;
   text-align: left;
+  transition: background 0.2s var(--spring), transform 0.2s var(--spring);
+}
+
+.ratingRow:hover {
+  background: rgba(255, 255, 255, 0.55);
+  transform: translateX(3px);
 }
 
 .ratingRowActive {
   font-weight: 700;
+  background: rgba(254, 243, 199, 0.65);
 }
 
 .track {
   height: 12px;
-  background: #eceee9;
-  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
   overflow: hidden;
 }
 
 .fill {
   height: 100%;
-  background: #f0a30a;
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  border-radius: 9999px;
 }
 
 .toolbar {
@@ -66,21 +76,30 @@
   gap: 14px;
   flex-wrap: wrap;
   align-items: center;
-  border-top: 1px solid #eceee9;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
   padding-top: 14px;
   font-size: 12px;
 }
 
 .toolbar select {
-  border: 1px solid #c6cccd;
-  border-radius: 6px;
-  padding: 6px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 9999px;
+  padding: 7px 14px;
   font-size: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
 }
 
 .review {
-  border-bottom: 1px solid #eceee9;
-  padding: 18px 0;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 18px 12px;
+  margin: 0 -12px;
+  border-radius: 20px;
+  transition: background 0.25s var(--spring);
+}
+
+.review:hover {
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .review:last-child {
@@ -105,21 +124,28 @@
   margin-top: 6px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: #334155;
 }
 
 .photos {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
   margin-top: 10px;
 }
 
 .photo {
-  width: 84px;
-  height: 84px;
+  width: 86px;
+  height: 86px;
   object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid #e1e3df;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+  transition: transform 0.25s var(--spring);
+}
+
+.photo:hover {
+  transform: scale(1.06);
 }
 
 .reviewActions {
@@ -133,10 +159,11 @@
 
 .reply {
   margin-top: 12px;
-  background: #f7f7f3;
-  border-left: 3px solid #d68d15;
-  border-radius: 4px;
-  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(10px);
+  border-left: 4px solid #f59e0b;
+  border-radius: 16px;
+  padding: 12px 16px;
   font-size: 13px;
 }
 
@@ -149,20 +176,32 @@
 .replyForm input,
 .askForm input {
   flex: 1;
-  border: 1px solid #c6cccd;
-  border-radius: 6px;
-  padding: 8px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 9999px;
+  padding: 10px 16px;
   font-size: 13px;
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.replyForm input:focus,
+.askForm input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
 }
 
 .form {
   display: grid;
   gap: 12px;
   margin: 16px 0;
-  padding: 18px;
-  background: #fbfbf8;
-  border: 1px solid #e1e3df;
-  border-radius: 10px;
+  padding: 20px 22px;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 22px;
 }
 
 .form label {
@@ -175,11 +214,20 @@
 .form input[type='text'],
 .form textarea {
   width: 100%;
-  border: 1px solid #c6cccd;
-  border-radius: 6px;
-  padding: 9px 11px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  border-radius: 16px;
+  padding: 10px 14px;
   font-size: 13px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.78);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.form input[type='text']:focus,
+.form textarea:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
 }
 
 .form textarea {
@@ -190,18 +238,23 @@
 .starPicker button {
   background: none;
   border: 0;
-  font-size: 28px;
+  font-size: 30px;
   line-height: 1;
-  padding: 0 2px;
-  color: #d5d9d9;
+  padding: 0 3px;
+  color: rgba(148, 163, 184, 0.5);
+  transition: transform 0.2s var(--spring), color 0.2s ease;
+}
+
+.starPicker button:hover {
+  transform: scale(1.22);
 }
 
 .starPicker button.on {
-  color: #f0a30a;
+  color: #f59e0b;
 }
 
 .fieldError {
-  color: #c40000;
+  color: #b91c1c;
   font-size: 11px;
   margin-top: 3px;
 }
@@ -221,19 +274,26 @@
   position: absolute;
   top: -6px;
   right: -6px;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   border: 0;
-  background: #17202a;
+  background: #0f172a;
   color: #fff;
   font-size: 12px;
   line-height: 1;
 }
 
 .question {
-  border-bottom: 1px solid #eceee9;
-  padding: 16px 0;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  padding: 16px 12px;
+  margin: 0 -12px;
+  border-radius: 18px;
+  transition: background 0.25s var(--spring);
+}
+
+.question:hover {
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .question:last-child {
@@ -247,15 +307,17 @@
 
 .answer {
   margin: 8px 0 0 16px;
-  padding-left: 12px;
-  border-left: 2px solid #e1e3df;
+  padding: 8px 14px;
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  background: rgba(255, 255, 255, 0.42);
+  border-radius: 14px;
   font-size: 13px;
 }
 
 .askForm {
   display: flex;
   gap: 8px;
-  margin: 14px 0 4px;
+  margin: 14px 0 6px;
 }
 
 .hero {
@@ -270,9 +332,16 @@
   display: flex;
   justify-content: space-between;
   gap: 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid #f4f5f1;
+  padding: 12px 14px;
+  margin: 4px -14px;
+  border-radius: 16px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
   font-size: 13px;
+  transition: background 0.25s var(--spring);
+}
+
+.variant:hover {
+  background: rgba(255, 255, 255, 0.5);
 }
 
 .variant:last-child {
