@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const SEARCH_BASE_URL = process.env.NEXT_PUBLIC_SEARCH_API_URL || 'http://localhost:4003';
+const USE_PROXY = process.env.NODE_ENV === 'production';
+const SEARCH_BASE_URL = USE_PROXY ? '' : (process.env.NEXT_PUBLIC_SEARCH_API_URL || 'http://localhost:4003');
 
 const searchClient = axios.create({ baseURL: SEARCH_BASE_URL });
 

@@ -1,5 +1,6 @@
 import api from './axios';
-export const CATALOG_URL = process.env.NEXT_PUBLIC_CATALOG_API_URL || 'http://localhost:4002';
+const USE_PROXY = process.env.NODE_ENV === 'production';
+export const CATALOG_URL = USE_PROXY ? '' : (process.env.NEXT_PUBLIC_CATALOG_API_URL || 'http://localhost:4002');
 export async function readCatalog(path, signal) {
   const response = await fetch(`${CATALOG_URL}/api/catalog${path}`, { signal });
   const data = await response.json();

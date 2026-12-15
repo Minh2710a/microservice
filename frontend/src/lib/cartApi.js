@@ -1,7 +1,8 @@
 import axios from 'axios';
 import { getAccessToken } from '@/lib/axios';
 
-const CART_BASE_URL = process.env.NEXT_PUBLIC_CART_API_URL || 'http://localhost:4004';
+const USE_PROXY = process.env.NODE_ENV === 'production';
+const CART_BASE_URL = USE_PROXY ? '' : (process.env.NEXT_PUBLIC_CART_API_URL || 'http://localhost:4004');
 
 // withCredentials de gui kem cookie guest
 const cartClient = axios.create({
