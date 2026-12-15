@@ -233,6 +233,7 @@ export default function HomePage() {
           </Link>
           <nav aria-label="Main navigation">
             <Link href="/" aria-current="page">Home</Link>
+            <Link href="/products">Catalog</Link>
             <Link href="/checkout">Checkout{totalCount > 0 ? ` (${totalCount})` : ''}</Link>
             <Link href="/orders">Orders</Link>
             <Link href="/seller">Seller Central</Link>

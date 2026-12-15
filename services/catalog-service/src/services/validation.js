@@ -14,7 +14,11 @@ export const productInput = z.object({
   variationAxes: z.array(z.object({ key, values: z.array(label).min(1).max(50) }).strict()).max(5).default([]),
   status: z.enum(['active','draft']).default('active'),
 }).strict();
-export const skuInput = z.object({ barcode: z.string().trim().min(1).max(100), attributes: z.array(z.object({ key, value: label }).strict()).max(5).default([]) }).strict();
+export const skuInput = z.object({
+  barcode: z.string().trim().min(1).max(100),
+  inventorySkuId: z.string().trim().min(1).max(100).optional(),
+  attributes: z.array(z.object({ key, value: label }).strict()).max(5).default([]),
+}).strict();
 export const sellerInput = z.object({ userId: z.string().min(1).max(100), name: label, reputation: z.number().min(0).max(5), active: z.boolean().default(true) }).strict();
 export const offerInput = z.object({
   priceMinor: z.number().int().min(0).max(1000000000), shippingMinor: z.number().int().min(0).max(1000000000),

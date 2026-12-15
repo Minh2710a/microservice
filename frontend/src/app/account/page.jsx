@@ -35,6 +35,7 @@ export default function AccountSettingsPage() {
           </Link>
           <nav aria-label="Main navigation">
             <Link href="/">Home</Link>
+            <Link href="/products">Catalog</Link>
             <Link href="/checkout">Checkout{totalCount > 0 ? ` (${totalCount})` : ''}</Link>
             <Link href="/orders">Orders</Link>
             <Link href="/seller">Seller Central</Link>

@@ -7,7 +7,7 @@ export const env = z.object({
   CLIENT_URL: z.string().min(1).default('http://localhost:3000'),
   MONGODB_URI: z.string().min(1), MONGODB_DB: z.string().default('amazon_catalog'),
   UPSTASH_REDIS_URL: z.string().url(), JWT_ACCESS_SECRET: z.string().min(32),
-  CATALOG_CURRENCY: z.literal('USD').default('USD'),
+  CATALOG_CURRENCY: z.enum(['VND', 'USD']).default('VND'),
   CACHE_TTL_SECONDS: z.coerce.number().int().min(5).max(300).default(60),
   R2_ACCOUNT_ID: z.string().default(''), R2_ACCESS_KEY_ID: z.string().default(''),
   R2_SECRET_ACCESS_KEY: z.string().default(''), R2_BUCKET: z.string().default(''),

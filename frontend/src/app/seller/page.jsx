@@ -81,6 +81,25 @@ export default function SellerCentralPage() {
             <div className={`${styles.cardStat} ${lowStock ? styles.cardWarn : ''}`}><span>Low stock items</span><strong>{lowStock}</strong></div>
           </div>
 
+          <section className={orderStyles.card}>
+            <div className={orderStyles.cardHeader}>
+              <div>
+                <h2>Product Catalog, Buy Box Offers &amp; R2 Media</h2>
+                <p className={orderStyles.hint}>
+                  Manage hierarchical categories, SPUs/SKUs, seller Buy Box offers, and direct Cloudflare R2 media uploads.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Link href="/catalog/manage" className={`${orderStyles.btn} ${orderStyles.btnPrimary}`}>
+                  Manage Catalog &amp; Offers →
+                </Link>
+                <Link href="/products" className={orderStyles.btn}>
+                  View Public Catalog
+                </Link>
+              </div>
+            </div>
+          </section>
+
           <section className={orderStyles.card} aria-labelledby="revenue-heading">
             <div className={orderStyles.cardHeader}>
               <div>
