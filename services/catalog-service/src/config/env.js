@@ -2,7 +2,9 @@ import 'dotenv/config';
 import { z } from 'zod';
 export const env = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4002),
-  CLIENT_URL: z.string().url().default('http://localhost:3000'),
+  NODE_ENV: z.string().default('development'),
+  TRUST_PROXY: z.string().optional(),
+  CLIENT_URL: z.string().min(1).default('http://localhost:3000'),
   MONGODB_URI: z.string().min(1), MONGODB_DB: z.string().default('amazon_catalog'),
   UPSTASH_REDIS_URL: z.string().url(), JWT_ACCESS_SECRET: z.string().min(32),
   CATALOG_CURRENCY: z.literal('USD').default('USD'),

@@ -105,7 +105,11 @@ const initDb = async () => {
   console.log('[Inventory Migration] Starting database initialization...');
 
   try {
-    await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    try {
+      await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    } catch (extErr) {
+      console.warn('[Inventory Migration] Skipping CREATE EXTENSION pgcrypto:', extErr.message);
+    }
 
     // Main stock table. `version` powers optimistic locking.
     await pool.query(`

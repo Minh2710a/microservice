@@ -11,6 +11,7 @@ export const searchProducts = async (req, res, next) => {
     const q = normalizeQuery(req.query.q);
     const { page, limit } = parsePagination(req.query);
     const filters = {
+      category: parseList(req.query.category),
       brand: parseList(req.query.brand),
       ram: parseList(req.query.ram),
       price: parseList(req.query.price),

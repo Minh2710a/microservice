@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
  */
 
 const AUTH_URL = process.env.AUTH_URL || 'http://localhost:4001';
-const INVENTORY_URL = process.env.INVENTORY_URL || 'http://localhost:4004';
+const INVENTORY_URL = process.env.INVENTORY_URL || 'http://localhost:4008';
 const ORDER_URL = process.env.ORDER_URL || 'http://localhost:4005';
 
 const getArg = (name) => {

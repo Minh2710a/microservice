@@ -20,8 +20,8 @@ export const PRODUCT_PROJECTION = {
 };
 
 // tim kiem full-text + fuzzy va lay facet trong 1 pipeline
-// $search: compound.must text tren name, description (fuzzy maxEdits 2), filter lay tu facet.service
-// $facet: docs = skip/limit, meta = $$SEARCH_META (dem brand / ram / price)
+// $search: compound.must text tren name, description, brand (fuzzy maxEdits 2), filter lay tu facet.service
+// $facet: docs = skip/limit, meta = $$SEARCH_META (dem category / brand / ram / price)
 // tra ve { products, facets, total }
 export const searchWithFacets = async ({ q, filters = {}, page = 1, limit = 20 }) => {
   const must = [];
@@ -29,7 +29,7 @@ export const searchWithFacets = async ({ q, filters = {}, page = 1, limit = 20 }
     must.push({
       text: {
         query: q,
-        path: ['name', 'description'],
+        path: ['name', 'description', 'brand'],
         fuzzy: { maxEdits: 2, prefixLength: 1 },
       },
     });

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import grpc from '@grpc/grpc-js';
@@ -5,8 +6,10 @@ import protoLoader from '@grpc/proto-loader';
 import { query } from '../config/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// services/order-service/src/grpc -> repo root /proto
-const PROTO_PATH = path.resolve(__dirname, '../../../../proto/order.proto');
+const monorepoProtoPath = path.resolve(__dirname, '../../../../proto/order.proto');
+const localProtoPath = path.resolve(__dirname, '../../proto/order.proto');
+const PROTO_PATH =
+  process.env.ORDER_PROTO_PATH || (fs.existsSync(monorepoProtoPath) ? monorepoProtoPath : localProtoPath);
 
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

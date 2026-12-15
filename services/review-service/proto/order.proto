@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package order;
+
+// Internal contract: review-service (client) -> order-service (server).
+service OrderService {
+  // Has this user received (sub-order DELIVERED) the product? Authoritative "Verified Purchase" check.
+  rpc CheckVerifiedPurchase (CheckVerifiedPurchaseRequest) returns (CheckVerifiedPurchaseResponse);
+}
+
+message CheckVerifiedPurchaseRequest {
+  string user_id = 1;
+  string spu_id = 2;
+}
+
+message CheckVerifiedPurchaseResponse {
+  bool is_verified = 1;
+  string sub_order_id = 2;   // most recent DELIVERED sub-order containing the product
+  string sku_id = 3;
+  string variant_label = 4;
+  string seller_id = 5;
+  string delivered_at = 6;   // ISO-8601
+}

@@ -4,7 +4,11 @@ const initDb = async () => {
   console.log('[Order Migration] Starting database initialization...');
 
   try {
-    await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    try {
+      await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    } catch (extErr) {
+      console.warn('[Order Migration] Skipping CREATE EXTENSION pgcrypto:', extErr.message);
+    }
 
     // Parent orders: ONE payment = ONE parent order
     await pool.query(`

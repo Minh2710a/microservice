@@ -1,115 +1,91 @@
-# Hướng dẫn Deploy (Supabase + Railway + Vercel)
+# Hướng dẫn Deploy Full Microservices (Supabase + MongoDB Atlas + Upstash Redis + Railway Free + Vercel)
 
-## Kiến trúc triển khai
+## Kiến trúc 2 Slot Railway Free (Gateway Mode — đủ 8 Microservices)
 
-- **Supabase (PostgreSQL)**: Cơ sở dữ liệu cho `auth-service` (`users`, `addresses`, `seller_applications`).
-- **MongoDB Atlas + Upstash Redis**: Cơ sở dữ liệu cho `search-service` và `cart-service` + session store cho `auth-service`.
-- **Railway**: Triển khai 3 dịch vụ backend độc lập (`auth-service`, `search-service`, `cart-service`).
-- **Vercel**: Triển khai ứng dụng Next.js (`frontend`).
+Vì Railway gói Free giới hạn tối đa **3 service slots**, dự án cung cấp sẵn Gateway Proxy tại `scripts/gateway.mjs` và `railway.toml` ở thư mục gốc để chạy toàn bộ 8 microservices chỉ trên **2 slot Railway** (còn dư 1 slot), giữ nguyên giao tiếp gRPC nội bộ qua `127.0.0.1`:
+
+- **Slot 1 (`Core`): `GATEWAY_SERVICES=auth,catalog,search,cart`**
+  - Phục vụ `/api/auth/*`, `/api/catalog/*`, `/api/search/*`, `/api/cart/*`.
+- **Slot 2 (`Commerce`): `GATEWAY_SERVICES=inventory,order,review,notification`**
+  - Phục vụ `/api/inventory/*`, `/api/orders/*`, `/api/reviews/*`, `/api/notifications/*`, `/internal/events`.
+  - 4 dịch vụ này gọi gRPC (`127.0.0.1:50054`, `127.0.0.1:50055`) và `/internal/events` (`http://127.0.0.1:4007`) trực tiếp với nhau trong cùng container.
+
+> Nếu tách riêng từng service trên gói trả phí, xem bảng Root Directory trong `services/<ten-service>/railway.toml`.
 
 ---
 
-## Bước 1: Thiết lập Supabase (PostgreSQL)
-
-1. Tạo project mới trên [Supabase](https://supabase.com).
-2. Vào **SQL Editor**, dán toàn bộ nội dung file `services/auth-service/supabase-schema.sql` và bấm **Run** (hoặc chạy local `npm run auth:init-db` với `DATABASE_URL` của Supabase).
-3. Vào **Connect → Connection String → Session Pooler** (cổng `5432`, host dạng `aws-0-<region>.pooler.supabase.com`) và copy URI:
-   ```text
-   postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
+## Bước 1: Cơ sở dữ liệu (Supabase + MongoDB Atlas + Upstash Redis)
+1. **Supabase (PostgreSQL)**: Tạo project → lấy **Shared pooler** (`port 5432`) + `?sslmode=require` → chạy 1 lần:
+   ```bash
+   npm run auth:init-db
+   npm run inventory:init-db
+   npm run order:init-db
+   npm run notification:init-db
    ```
-   > Dùng **Session Pooler** thay vì Direct Connection để tương thích IPv4 từ container Railway.
+2. **MongoDB Atlas**: Mở Network Access `0.0.0.0/0`, lấy `MONGODB_URI`. Chạy 1 lần:
+   - `search-service` (`MONGODB_DB=catalog`): `npm run search:seed`, `npm run search:create-index`, `npm run search:build-fbt`
+   - `catalog-service` (`MONGODB_DB=amazon_catalog`): `npm run catalog:seed`
+   - `review-service` (`MONGODB_DB=amazon_clone`): tự tạo collection/index khi chạy.
+3. **Upstash Redis**: Lấy `rediss://default:<token>@<endpoint>.upstash.io:6379`.
 
 ---
 
-## Bước 2: Chuẩn bị MongoDB Atlas & Upstash Redis
+## Bước 2: Setup 2 Slot trên Railway (nhánh `main`, Root Directory để trống `/`)
 
-1. **Upstash Redis**: Tạo database Redis và lấy connection string `rediss://default:<token>@<endpoint>.upstash.io:6379`.
-2. **MongoDB Atlas**:
-   - Cho phép kết nối mạng (`0.0.0.0/0` trong Network Access để Railway truy cập được).
-   - Nếu chưa seed dữ liệu và tạo Atlas Search index, chạy local với `.env` trỏ tới Atlas:
-     ```bash
-     npm run search:seed
-     npm run search:create-index
-     npm run search:build-fbt
+Với cả **Slot 1** và **Slot 2**:
+- **Settings → Source → Branch**: `main`
+- **Settings → Source → Root Directory**: **Xóa trống / để `/` (root repo)** để Railway dùng `railway.toml` gốc (`npm run gateway:install` + `npm start`).
+- **Settings → Networking → Generate Domain**: Target Port **`8080`**.
+
+### Slot 1 (`Core`) — Variables (Raw Editor):
+```env
+NODE_ENV="production"
+TRUST_PROXY="1"
+GATEWAY_SERVICES="auth,catalog,search,cart"
+CLIENT_URL="https://microservice-amazon.vercel.app"
+DATABASE_URL="<Supabase Shared Pooler URI>"
+MONGODB_URI="<MongoDB Atlas URI>"
+UPSTASH_REDIS_URL="<Upstash Redis URI>"
+JWT_ACCESS_SECRET="<chuoi bi mat >= 32 ky tu>"
+JWT_REFRESH_SECRET="<chuoi bi mat khac >= 32 ky tu>"
+ALLOW_CLIENT_ITEM_FALLBACK="true"
+INVENTORY_GRPC_URL="<private-domain-slot-2>.railway.internal:50054"
+```
+
+### Slot 2 (`Commerce`) — Variables (Raw Editor):
+```env
+NODE_ENV="production"
+ORDER_NODE_ENV="staging"
+ENABLE_DEMO_ENDPOINTS="true"
+TRUST_PROXY="1"
+GATEWAY_SERVICES="inventory,order,review,notification"
+CLIENT_URL="https://microservice-amazon.vercel.app"
+PUBLIC_URL="https://<domain-slot-2>.up.railway.app"
+DATABASE_URL="<Supabase Shared Pooler URI>"
+MONGODB_URI="<MongoDB Atlas URI>"
+UPSTASH_REDIS_URL="<Upstash Redis URI>"
+JWT_ACCESS_SECRET="<giong het Slot 1>"
+```
+
+*(Kiểm tra sau deploy: mở `https://<domain-slot-1>.up.railway.app/health` và `https://<domain-slot-2>.up.railway.app/health`, hoặc kiểm tra từng service như `/health/search`, `/health/cart`, `/api/auth/health`, `/api/orders/health`).*
+
+---
+
+## Bước 3: Setup Vercel (`frontend`)
+1. **Production Branch = `main`**, **Root Directory = `frontend`**.
+2. **Environment Variables** (Type = **`Config`**):
+   - Trỏ 4 biến nhóm Core về **domain Slot 1**:
+     ```env
+     NEXT_PUBLIC_AUTH_API_URL=https://<domain-slot-1>.up.railway.app
+     NEXT_PUBLIC_CATALOG_API_URL=https://<domain-slot-1>.up.railway.app
+     NEXT_PUBLIC_SEARCH_API_URL=https://<domain-slot-1>.up.railway.app
+     NEXT_PUBLIC_CART_API_URL=https://<domain-slot-1>.up.railway.app
      ```
-
----
-
-## Bước 3: Deploy 3 Backend Services lên Railway
-
-Tạo **1 Project** trên [Railway](https://railway.app), kết nối repo GitHub này và tạo **3 Services** từ cùng repo. Với mỗi service, vào **Settings → Source → Root Directory**, cấu hình và điền **Variables** như sau:
-
-### 3.1. `auth-service`
-- **Root Directory**: `services/auth-service`
-- **Variables**:
-  ```env
-  NODE_ENV=production
-  TRUST_PROXY=1
-  CLIENT_URL=https://your-app.vercel.app
-  DATABASE_URL=postgresql://postgres.<ref>:<pwd>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
-  UPSTASH_REDIS_URL=rediss://default:<token>@<endpoint>.upstash.io:6379
-  JWT_ACCESS_SECRET=<chuoi-bi-mat-toi-thieu-32-ky-tu>
-  JWT_REFRESH_SECRET=<chuoi-bi-mat-khac-toi-thieu-32-ky-tu>
-  JWT_ACCESS_EXPIRES_IN=15m
-  JWT_REFRESH_EXPIRES_IN=7d
-  REFRESH_REUSE_GRACE_SECONDS=10
-  ```
-- Vào **Settings → Networking → Generate Domain** để lấy URL (ví dụ `https://auth-service-xxx.up.railway.app`).
-
-### 3.2. `search-service`
-- **Root Directory**: `services/search-service`
-- **Variables**:
-  ```env
-  NODE_ENV=production
-  CLIENT_URL=https://your-app.vercel.app
-  MONGODB_URI=mongodb+srv://<user>:<pwd>@<cluster>.mongodb.net/?retryWrites=true&w=majority
-  MONGODB_DB=catalog
-  MONGODB_PRODUCTS_COLLECTION=products
-  ATLAS_SEARCH_INDEX=products_search
-  UPSTASH_REDIS_URL=rediss://default:<token>@<endpoint>.upstash.io:6379
-  TRENDING_WINDOW_SECONDS=86400
-  TRENDING_TOP_N=10
-  ```
-- Bấm **Generate Domain** để lấy URL (ví dụ `https://search-service-xxx.up.railway.app`).
-
-### 3.3. `cart-service`
-- **Root Directory**: `services/cart-service`
-- **Variables**:
-  ```env
-  NODE_ENV=production
-  TRUST_PROXY=1
-  CLIENT_URL=https://your-app.vercel.app
-  UPSTASH_REDIS_URL=rediss://default:<token>@<endpoint>.upstash.io:6379
-  JWT_ACCESS_SECRET=<giong-het-JWT_ACCESS_SECRET-cua-auth-service>
-  GUEST_CART_TTL_SECONDS=2592000
-  USER_CART_TTL_SECONDS=7776000
-  GRPC_TIMEOUT_MS=2000
-  ALLOW_CLIENT_ITEM_FALLBACK=true
-  ```
-  > Lưu ý: Đặt `ALLOW_CLIENT_ITEM_FALLBACK=true` khi chưa deploy `catalog-service` gRPC để nút **Add to cart** hoạt động trên production. Khi có `catalog-service`, bổ sung `CATALOG_GRPC_URL` và đặt lại `false`.
-- Bấm **Generate Domain** để lấy URL (ví dụ `https://cart-service-xxx.up.railway.app`).
-
----
-
-## Bước 4: Deploy Frontend lên Vercel
-
-1. Truy cập [Vercel](https://vercel.com) → **Add New Project** → chọn repo GitHub.
-2. Tại **Root Directory**, bấm Edit và chọn **`frontend`**.
-3. Framework Preset sẽ tự nhận **Next.js**. Thêm **Environment Variables**:
-   ```env
-   NEXT_PUBLIC_AUTH_API_URL=https://auth-service-xxx.up.railway.app
-   NEXT_PUBLIC_SEARCH_API_URL=https://search-service-xxx.up.railway.app
-   NEXT_PUBLIC_CART_API_URL=https://cart-service-xxx.up.railway.app
-   ```
-   *(Không để dấu `/` ở cuối URL).*
-4. Bấm **Deploy** và lấy domain Vercel (ví dụ `https://amazon-clone.vercel.app`).
-
----
-
-## Bước 5: Cập nhật lại `CLIENT_URL` trên Railway
-
-Quay lại Railway, cập nhật biến `CLIENT_URL` trên cả 3 services thành domain Vercel vừa nhận (có thể cách nhau bởi dấu phẩy nếu có nhiều domain, ví dụ `https://amazon-clone.vercel.app,https://custom-domain.com`) và redeploy/restart service.
-
-### Kiểm tra nhanh sau deploy
-- Truy cập `/health` của 3 domain Railway để xác nhận kết nối Supabase, MongoDB Atlas và Upstash Redis.
-- Mở domain Vercel → thử `/search` (tìm kiếm, lọc facet, thêm vào giỏ), `/cart` (tăng/giảm số lượng, Save for Later), `/signup` & `/signin` (kiểm tra tự động merge giỏ Guest vào User).
+   - Trỏ 4 biến nhóm Commerce về **domain Slot 2**:
+     ```env
+     NEXT_PUBLIC_ORDER_API_URL=https://<domain-slot-2>.up.railway.app
+     NEXT_PUBLIC_REVIEW_API_URL=https://<domain-slot-2>.up.railway.app
+     NEXT_PUBLIC_NOTIFICATION_API_URL=https://<domain-slot-2>.up.railway.app
+     NEXT_PUBLIC_INVENTORY_API_URL=https://<domain-slot-2>.up.railway.app
+     ```
+3. Bấm **Redeploy** trên Vercel.

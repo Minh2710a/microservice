@@ -14,12 +14,16 @@ const PORT = process.env.PORT || 4006;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
 // Behind a reverse proxy set TRUST_PROXY (e.g. 1) so req.ip is the real client IP
-if (process.env.TRUST_PROXY) {
+if (process.env.TRUST_PROXY || process.env.NODE_ENV === 'production') {
   const trustProxy = Number(process.env.TRUST_PROXY);
-  app.set('trust proxy', Number.isNaN(trustProxy) ? process.env.TRUST_PROXY : trustProxy);
+  app.set('trust proxy', Number.isNaN(trustProxy) ? (process.env.TRUST_PROXY || 1) : trustProxy);
 }
 
-const allowedOrigins = [CLIENT_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'];
+const allowedOrigins = [
+  ...CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean),
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
 
 app.use(
   cors({

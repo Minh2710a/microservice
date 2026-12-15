@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const AUTH_BASE_URL = process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:4001';
+const USE_PROXY = process.env.NODE_ENV === 'production';
+const AUTH_BASE_URL = USE_PROXY ? '' : (process.env.NEXT_PUBLIC_AUTH_API_URL || 'http://localhost:4001');
 
 // In-memory access token storage
 let currentAccessToken = null;
