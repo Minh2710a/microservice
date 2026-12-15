@@ -23,6 +23,11 @@
     "order:init-db": "npm --prefix services/order-service run init-db",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
-    "frontend:start": "npm --prefix frontend run start"
+    "frontend:start": "npm --prefix frontend run start",
+    "catalog:dev": "npm --prefix services/catalog-service run dev",
+    "catalog:start": "npm --prefix services/catalog-service start",
+    "catalog:seed": "npm --prefix services/catalog-service run seed",
+    "catalog:test": "npm --prefix services/catalog-service test",
+    "install:all": "npm --prefix services/auth-service install && npm --prefix services/catalog-service install && npm --prefix frontend install"
   }
 }
