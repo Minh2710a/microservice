@@ -1,4 +1,4 @@
-import { listSkus, getSku, resetFlashSale, listSellerItems, restockSku } from '../services/inventory.service.js';
+import { listSkus, getSku, resetFlashSale, listSellerItems, restockSku, updateSkuImage } from '../services/inventory.service.js';
 
 const serverError = (res, error, label) => {
   console.error(`[${label}]:`, error);
@@ -80,5 +80,23 @@ export const restock = async (req, res) => {
     return res.status(200).json({ success: true, sku: result.sku });
   } catch (error) {
     return serverError(res, error, 'Restock Controller Error');
+  }
+};
+
+/** PATCH /api/inventory/seller/skus/:skuId/image   { thumbnail_url } */
+export const updateImage = async (req, res) => {
+  try {
+    const result = await updateSkuImage({
+      skuId: req.params.skuId,
+      userId: req.user.userId,
+      isAdmin: req.user.role === 'admin',
+      thumbnailUrl: req.body?.thumbnail_url ?? '',
+    });
+    if (result.error) {
+      return res.status(result.error.status).json({ success: false, code: result.error.code, message: result.error.message });
+    }
+    return res.status(200).json({ success: true, sku: result.sku });
+  } catch (error) {
+    return serverError(res, error, 'UpdateImage Controller Error');
   }
 };

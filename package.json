@@ -24,6 +24,7 @@
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
     "frontend:start": "npm --prefix frontend run start",
+    "test:concurrency": "node scripts/test-concurrency.mjs",
     "catalog:dev": "npm --prefix services/catalog-service run dev",
     "catalog:start": "npm --prefix services/catalog-service start",
     "catalog:seed": "npm --prefix services/catalog-service run seed",

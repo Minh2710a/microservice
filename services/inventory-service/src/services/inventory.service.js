@@ -744,3 +744,67 @@ export const returnStock = async ({ subOrderId, orderId, items, reason }) => {
     return { success: false, changed: false, error_code: 'INTERNAL', message: 'Could not return stock.' };
   }
 };
+
+const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const MAX_DATA_URL_LEN = 650_000; // ~480KB compressed image
+
+/**
+ * Seller Central: update or remove a SKU's product image (`thumbnail_url`).
+ * Accepts either an https:// / http:// image URL or a compressed data:image/* base64 URI
+ * produced by client-side resize/compression.
+ */
+export const updateSkuImage = async ({ skuId, userId, isAdmin, thumbnailUrl }) => {
+  const raw = thumbnailUrl == null ? '' : String(thumbnailUrl).trim();
+  let normalized = null;
+
+  if (raw.length > 0) {
+    if (DATA_IMAGE_RE.test(raw)) {
+      if (raw.length > MAX_DATA_URL_LEN) {
+        return { error: { status: 400, code: 'IMAGE_TOO_LARGE', message: 'Uploaded image is too large (max ~450KB after compression).' } };
+      }
+      normalized = raw;
+    } else {
+      if (raw.length > 2048) {
+        return { error: { status: 400, code: 'INVALID_IMAGE_URL', message: 'Image URL is too long (max 2048 characters).' } };
+      }
+      try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          return { error: { status: 400, code: 'INVALID_IMAGE_URL', message: 'Image URL must start with http:// or https://.' } };
+        }
+        normalized = parsed.toString();
+      } catch {
+        return { error: { status: 400, code: 'INVALID_IMAGE_URL', message: 'Invalid image URL format.' } };
+      }
+    }
+  }
+
+  const found = await query('SELECT sku_id, seller_id FROM inventory WHERE sku_id = $1', [skuId]);
+  if (found.rowCount === 0) {
+    return { error: { status: 404, code: 'SKU_NOT_FOUND', message: 'SKU not found.' } };
+  }
+  if (!isAdmin && found.rows[0].seller_id !== userId) {
+    return { error: { status: 403, code: 'FORBIDDEN', message: 'You can only update images for your own products.' } };
+  }
+
+  const updated = await query(
+    `UPDATE inventory
+     SET thumbnail_url = $1, updated_at = NOW()
+     WHERE sku_id = $2
+     RETURNING sku_id, spu_id, seller_id, seller_name, product_title, variant_label, thumbnail_url,
+               unit_price, available_stock, reserved_stock, low_stock_threshold, is_flash_sale, updated_at`,
+    [normalized, skuId]
+  );
+
+  const r = updated.rows[0];
+  return {
+    sku: {
+      ...r,
+      unit_price: Number(r.unit_price),
+      available_stock: Number(r.available_stock),
+      reserved_stock: Number(r.reserved_stock),
+      low_stock_threshold: Number(r.low_stock_threshold),
+      low_stock: Number(r.available_stock) <= Number(r.low_stock_threshold),
+    },
+  };
+};

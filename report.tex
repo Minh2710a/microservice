@@ -577,7 +577,7 @@ return 'REUSE'
 \subsection{Cơ sở dữ liệu (Database \& Redis Design)}
 
 \subsubsection{NeonDB PostgreSQL --- Inventory Service}
-Script khởi tạo tại \tcode{services/inventory-service/src/scripts/init-db.js} (seed sẵn 7 SKU mẫu thuộc 3 Seller, gồm Flash Sale \tcode{sku-flash-headphone} có \tcode{available_stock = 1}):
+Script khởi tạo tại \tcode{services/inventory-service/src/scripts/init-db.js} (seed sẵn 36 SKU mẫu thuộc 5 Seller gồm Apple, Chocolate, Drinks và Electronics --- mỗi SKU kèm ảnh \tcode{thumbnail_url}, trong đó có Flash Sale \tcode{sku-flash-headphone} với \tcode{available_stock = 1}):
 
 {\footnotesize
 \begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
@@ -607,7 +607,7 @@ Script khởi tạo tại \tcode{services/inventory-service/src/scripts/init-db.
   \hline
   \tcode{variant_label} & \tcode{VARCHAR(150)} & Nullable & Nhãn biến thể (VD: Titan - 256GB) \\
   \hline
-  \tcode{thumbnail_url} & \tcode{TEXT} & Nullable & Ảnh đại diện SKU \\
+  \tcode{thumbnail_url} & \tcode{TEXT} & Nullable & Ảnh đại diện SKU (URL \tcode{http(s)://} hoặc Data URI ảnh nén Base64 do Seller cập nhật) \\
   \hline
   \tcode{unit_price} & \tcode{NUMERIC(12,2)} & \tcode{NOT NULL CHECK (unit_price >= 0)} & Đơn giá chuẩn (VND) \\
   \hline
@@ -1049,10 +1049,10 @@ Script khởi tạo tại \tcode{services/order-service/src/scripts/init-db.js}:
 \subsection{Tổng quan Feature}
 \begin{itemize}[leftmargin=1.4em, itemsep=2pt]
   \item \textbf{\code{review-service} (Port \tcode{4006}):} Sử dụng MongoDB Atlas + Upstash Redis + Cloudflare R2 cho đánh giá \textit{Verified Purchase}, biểu đồ sao trọng số, bầu chọn \textit{Helpful} và Hỏi đáp Q\&A.
-  \item \textbf{Seller Central (mở rộng \code{order-service} \& \code{inventory-service}):} Thống kê doanh thu theo ngày, cảnh báo sắp hết kho (\textit{Low Stock Alert}) và máy trạng thái vận đơn nghiêm ngặt.
+  \item \textbf{Seller Central (mở rộng \code{order-service} \& \code{inventory-service}):} Thống kê doanh thu theo ngày, cảnh báo sắp hết kho (\textit{Low Stock Alert}), quản lý hình ảnh sản phẩm cho Seller và máy trạng thái vận đơn nghiêm ngặt.
 \end{itemize}
 
-\subsection{Cơ sở dữ liệu (MongoDB Atlas \& Upstash Redis)}
+\subsection{Cơ sở dữ liệu (MongoDB Atlas, NeonDB \& Upstash Redis)}
 
 \subsubsection{MongoDB Atlas --- Review Service}
 Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database \tcode{amazon_clone}):
@@ -1174,6 +1174,37 @@ Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database 
 \end{longtable}
 }
 
+\subsubsection{NeonDB PostgreSQL --- Lưu trữ Hình ảnh Sản phẩm (Seller Central)}
+Tính năng thêm/cập nhật ảnh sản phẩm cho Seller tái sử dụng trực tiếp bảng \tcode{inventory} trên NeonDB của \code{inventory-service} (chi tiết schema đầy đủ ở Bảng~5, Mục~3.2) nhằm đảm bảo mọi trang hiển thị sản phẩm đọc ảnh đồng bộ từ một nguồn sự thật duy nhất (\textit{Single Source of Truth}):
+
+{\footnotesize
+\begin{longtable}{|L{3.2cm}|L{2.8cm}|L{5.0cm}|L{4.5cm}|}
+  \caption{Các cột bảng \code{inventory} phục vụ quản lý hình ảnh sản phẩm của Seller} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc / Kiểm định ứng dụng} & \textbf{Vai trò} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thuộc tính} & \textbf{Kiểu dữ liệu} & \textbf{Ràng buộc / Kiểm định ứng dụng} & \textbf{Vai trò} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{sku_id} & \tcode{VARCHAR(64)} & \tcode{PRIMARY KEY} & Định danh SKU cần cập nhật ảnh \\
+  \hline
+  \tcode{seller_id} & \tcode{UUID} & \tcode{NOT NULL}, Index \tcode{idx_inventory_seller} & Đối chiếu quyền sở hữu (\tcode{seller_id = req.user.userId}) \\
+  \hline
+  \tcode{thumbnail_url} & \tcode{TEXT} & Nullable; URL \tcode{http(s)://} ($\le 2048$ ký tự) hoặc \tcode{data:image/*;base64,...} ($\le 650\,000$ ký tự) & Lưu đường dẫn ảnh hoặc ảnh nén từ thiết bị; \tcode{NULL} khi Seller gỡ ảnh \\
+  \hline
+  \tcode{updated_at} & \tcode{TIMESTAMPTZ} & \tcode{NOT NULL DEFAULT NOW()} & Ghi nhận thời điểm cập nhật ảnh mới nhất \\
+  \hline
+  \multicolumn{4}{|L{16.2cm}|}{\textbf{Cơ chế Seed an toàn (\tcode{init-db.js}):} Dùng \tcode{ON CONFLICT (sku_id) DO UPDATE SET thumbnail_url = COALESCE(NULLIF(inventory.thumbnail_url, ''), EXCLUDED.thumbnail_url)} để tự điền ảnh mặc định cho SKU chưa có ảnh mà không ghi đè ảnh Seller đã tự tải lên.} \\
+\end{longtable}
+}
+
 \subsection{Backend Architecture, gRPC, RabbitMQ \& Cloudflare R2}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
   \item \textbf{gRPC Server (\tcode{proto/order.proto}, cổng \tcode{50055}):} \tcode{order-service} cung cấp RPC \tcode{OrderService.CheckVerifiedPurchase(user_id, spu_id)} truy vấn trực tiếp NeonDB tìm Sub-Order \tcode{DELIVERED} gần nhất.
@@ -1184,6 +1215,7 @@ Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database 
       \item Nếu chưa cấu hình R2, tự chuyển sang chế độ dự phòng \tcode{mode: 'url'} (dán link \tcode{https://}).
     \end{itemize}
   \item \textbf{State Machine vận đơn (\tcode{order-service/src/services/stateMachine.js}):} Kiểm soát chuyển trạng thái Sub-Order nghiêm ngặt và tự động cập nhật trạng thái Parent Order qua \tcode{deriveParentStatus}.
+  \item \textbf{Quản lý Hình ảnh Sản phẩm (\tcode{inventory-service/src/services/inventory.service.js}):} Cấu hình CORS hỗ trợ \tcode{PATCH} và tăng giới hạn JSON payload lên \tcode{express.json({ limit: '2mb' })}; hàm \tcode{updateSkuImage} thực thi xác thực định dạng URL/Data URI, kiểm tra quyền sở hữu SKU (\tcode{seller_id}) và cập nhật nguyên tử cột \tcode{thumbnail_url} trên NeonDB.
 \end{enumerate}
 
 \subsection{Danh sách API Endpoints}
@@ -1240,11 +1272,14 @@ Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database 
   \tcode{GET} & \tcode{/api/inventory/seller/items} & \tcode{seller}, \tcode{admin} & Danh sách tồn kho của Shop (hỗ trợ \tcode{?lowStockOnly=true}) \\
   \hline
   \tcode{POST} & \tcode{/api/inventory/seller/skus/:skuId/restock} & \tcode{seller}, \tcode{admin} & Nhập thêm hàng \& cập nhật ngưỡng \tcode{low_stock_threshold} \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/inventory/seller/skus/:skuId/image} & \tcode{seller}, \tcode{admin} & Thêm, cập nhật hoặc xóa ảnh đại diện (\tcode{thumbnail_url}) của SKU \\
 \end{longtable}
 }
 
 \subsection{Frontend (Next.js App Router)}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Trang chủ Storefront \tcode{/} (\tcode{app/page.jsx}):} Hiển thị lưới 36 sản phẩm (Apple, Chocolate, Drinks, Electronics) kèm khung ảnh \tcode{thumbnail_url} tỷ lệ \tcode{4:3} bo tròn Liquid Glass (có hiệu ứng phóng nhẹ khi hover và icon dự phòng nếu SKU chưa có ảnh), bộ lọc danh mục, tìm kiếm trực tiếp và nút \textit{Add to cart}.
   \item \textbf{Trang sản phẩm \tcode{/products/[spuId]}:}
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
       \item \tcode{ReviewsSection.jsx}: Hiển thị điểm trung bình trọng số, điểm thô, số người đọc duy nhất (HLL), thanh biểu đồ 5$\star$--1$\star$ bấm lọc trực tiếp, form viết/sửa review có upload thẳng lên Cloudflare R2 (tối đa 5MB), nút \textit{Helpful} và form phản hồi của Seller.
@@ -1255,7 +1290,7 @@ Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database 
       \item Hiển thị 6 thẻ KPI (doanh thu 14 ngày, tổng doanh thu, chờ xử lý, đang giao, đã giao, sắp hết kho).
       \item \tcode{RevenueChart.jsx}: Biểu đồ cột doanh thu theo ngày bằng Pure CSS kèm tooltip.
       \item \tcode{PackagesPanel.jsx}: Tab lọc trạng thái, \tcode{SubOrderStepper}, nút chuyển bước theo State Machine và nút demo \textit{``Try skipping to Delivered''}.
-      \item \tcode{StockPanel.jsx}: Lọc \textit{Low stock only}, huy hiệu cảnh báo đỏ và form \tcode{+ Restock} tại chỗ.
+      \item \tcode{StockPanel.jsx}: Lọc \textit{Low stock only}, huy hiệu cảnh báo đỏ, form \tcode{+ Restock} tại chỗ và trình quản lý ảnh sản phẩm (\textit{dán URL hoặc tải ảnh trực tiếp từ thiết bị có nén Canvas}).
     \end{itemize}
 \end{enumerate}
 
@@ -1311,6 +1346,14 @@ Cấu hình tại \tcode{services/review-service/src/config/mongo.js} (Database 
   \item \textbf{Chặn nhảy cóc / lùi trạng thái:} Mọi chuyển đổi ngoài bảng \tcode{SELLER_TRANSITIONS} đều bị từ chối với \tcode{400 INVALID_STATE_TRANSITION}.
   \item \textbf{Ràng buộc theo bước:} \tcode{PACKING} $\rightarrow$ \tcode{SHIPPING} bắt buộc có \tcode{carrier} và \tcode{tracking_number}; \tcode{CONFIRMED} $\rightarrow$ \tcode{CANCELLED} bắt buộc có \tcode{note} $\ge 3$ ký tự, tự gọi gRPC \tcode{ReturnStock} và \tcode{refundPayment}.
   \item \textbf{Đồng bộ Parent Order:} Khi mọi Sub-Order đều đạt \tcode{DELIVERED}, \tcode{deriveParentStatus} tự động chuyển Parent Order sang \tcode{COMPLETED}.
+\end{enumerate}
+
+\subsubsection{Sub-feature 6.4: Quản lý \& Cập nhật Hình ảnh Sản phẩm cho Seller}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Hỗ trợ 2 nguồn ảnh linh hoạt tại Frontend (\tcode{StockPanel.jsx}):} Trong Seller Central (\tcode{/seller}), mỗi dòng SKU hiển thị ảnh thu nhỏ hiện tại cùng nút \textit{Photo} mở bảng chỉnh sửa trực tiếp hỗ trợ: (i) dán đường dẫn ảnh \tcode{http://} hoặc \tcode{https://}, hoặc (ii) chọn file ảnh trực tiếp từ thiết bị (\tcode{<input type="file" accept="image/*">}).
+  \item \textbf{Nén và chuẩn hóa ảnh phía Client bằng HTML5 Canvas:} Khi Seller chọn file từ máy, hàm \tcode{compressImageFile} đọc ảnh qua \tcode{FileReader}, tự động thu phóng giữ nguyên tỷ lệ khung hình về cạnh lớn nhất \tcode{640px} và mã hóa lại thành chuỗi \tcode{data:image/jpeg;base64,...} chất lượng \tcode{0.82}, giúp giảm dung lượng xuống dưới \tcode{450KB} và hiển thị xem trước tức thì.
+  \item \textbf{Xác thực quyền sở hữu \& Kiểm định dữ liệu tại \tcode{inventory-service}:} Endpoint \tcode{PATCH /api/inventory/seller/skus/:skuId/image} đi qua chuỗi middleware \tcode{verifyAccessToken} và \tcode{requireRole('seller', 'admin')}. Hàm \tcode{updateSkuImage} kiểm tra định dạng URL hợp lệ (tối đa \tcode{2048} ký tự) hoặc chuỗi Data URI ảnh hợp lệ (tối đa \tcode{650\,000} ký tự), đồng thời đối chiếu \tcode{inventory.seller_id === req.user.userId} (trừ vai trò \tcode{admin}) để ngăn Seller sửa ảnh sản phẩm của Shop khác (\tcode{403 FORBIDDEN}).
+  \item \textbf{Lưu trữ nguyên tử \& Phản ánh toàn hệ thống:} Sau khi kiểm định hợp lệ, \tcode{inventory-service} cập nhật cột \tcode{thumbnail_url} cùng \tcode{updated_at = NOW()} trong bảng \tcode{inventory} trên NeonDB (truyền chuỗi rỗng sẽ gỡ ảnh về \tcode{NULL}). Ảnh mới lập tức được phục vụ qua \tcode{GET /api/inventory/skus} cho trang chủ Storefront (\tcode{/}), trang chi tiết sản phẩm (\tcode{/products/[spuId]}) và Seller Central.
 \end{enumerate}
 
 % ============================================================================

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { useUserCart } from '@/lib/cartStore';
 import AmazonLogo from '@/components/AmazonLogo';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import SessionsPanel from '@/components/account/SessionsPanel';
@@ -17,6 +18,7 @@ import styles from '@/components/account/account.module.css';
 export default function AccountSettingsPage() {
   const router = useRouter();
   const { user, loading, signout } = useAuth();
+  const { totalCount } = useUserCart(user?.id);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -32,11 +34,11 @@ export default function AccountSettingsPage() {
             <AmazonLogo width={110} height={34} />
           </Link>
           <nav aria-label="Main navigation">
-            <Link href="/checkout">Checkout</Link>
+            <Link href="/">Home</Link>
+            <Link href="/checkout">Checkout{totalCount > 0 ? ` (${totalCount})` : ''}</Link>
             <Link href="/orders">Orders</Link>
             <Link href="/seller">Seller Central</Link>
-            <Link href="/account" aria-current="page">Settings</Link>
-            <Link href="/">Your account</Link>
+            <Link href="/account" aria-current="page">Your account</Link>
           </nav>
           {user && <NotificationBell />}
           {user && (

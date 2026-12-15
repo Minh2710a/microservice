@@ -27,12 +27,12 @@ app.use(
       }
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 if (process.env.NODE_ENV !== 'production') {
   app.use((req, res, next) => {
