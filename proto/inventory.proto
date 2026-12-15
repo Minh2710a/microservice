@@ -2,10 +2,19 @@ syntax = "proto3";
 
 package inventory;
 
-// inventory-service chay grpc o port 50055, cart-service goi vao (sau nay order-service cung dung)
+// Internal service-to-service contract between order-service / cart-service (clients) and
+// inventory-service (server). Business failures (out of stock, unknown SKU, expired
+// reservation...) are reported with success=false + error_code, NOT as gRPC errors, so that
+// callers can tell "the answer is no" apart from "the service is unreachable".
 service InventoryService {
-  // so luong con cua tung sku
+  // so luong con cua tung sku (cart-service)
   rpc CheckStock (CheckStockRequest) returns (CheckStockResponse);
+  rpc ReserveStock (ReserveStockRequest) returns (ReserveStockResponse);
+  rpc CommitReservation (ReservationActionRequest) returns (ReservationActionResponse);
+  rpc ReleaseReservation (ReleaseReservationRequest) returns (ReservationActionResponse);
+  rpc ReturnStock (ReturnStockRequest) returns (ReturnStockResponse);
+  rpc GetSkuSnapshots (GetSkuSnapshotsRequest) returns (GetSkuSnapshotsResponse);
+  rpc GetSpuSellers (GetSpuSellersRequest) returns (GetSpuSellersResponse);
 }
 
 message CheckStockRequest {
@@ -19,4 +28,96 @@ message StockItem {
 
 message CheckStockResponse {
   repeated StockItem items = 1;
+}
+
+message OrderItemInput {
+  string sku_id = 1;
+  int32 quantity = 2;
+}
+
+message SkuSnapshot {
+  string sku_id = 1;
+  string spu_id = 2;
+  string seller_id = 3;
+  string seller_name = 4;
+  string product_title = 5;
+  string variant_label = 6;
+  string thumbnail_url = 7;
+  double unit_price = 8;
+  int32 quantity = 9;          // quantity reserved (0 for plain snapshots)
+  int32 available_stock = 10;  // informational
+}
+
+message ReserveStockRequest {
+  string order_id = 1;
+  string user_id = 2;
+  repeated OrderItemInput items = 3;
+  int32 ttl_seconds = 4;
+}
+
+message ReserveStockResponse {
+  bool success = 1;
+  string reservation_id = 2;
+  string expires_at = 3;       // ISO-8601
+  string error_code = 4;       // OUT_OF_STOCK | SKU_NOT_FOUND | INVALID_ITEMS | RESERVATION_NOT_ACTIVE | INTERNAL
+  string failed_sku_id = 5;
+  string message = 6;
+  repeated SkuSnapshot snapshots = 7;
+}
+
+message ReservationActionRequest {
+  string reservation_id = 1;
+  string order_id = 2;
+}
+
+message ReleaseReservationRequest {
+  string reservation_id = 1;
+  string order_id = 2;
+  string reason = 3;
+  bool expired = 4;            // true => final status EXPIRED, false => RELEASED
+}
+
+message ReservationActionResponse {
+  bool success = 1;
+  string status = 2;           // RESERVED | COMMITTED | RELEASED | EXPIRED
+  string message = 3;
+  bool changed = 4;            // false when the call was a no-op replay
+  string error_code = 5;
+}
+
+message GetSkuSnapshotsRequest {
+  repeated string sku_ids = 1;
+}
+
+message GetSkuSnapshotsResponse {
+  repeated SkuSnapshot skus = 1;
+}
+
+// Which sellers sell a product (used by review-service to badge "Seller" answers)
+message GetSpuSellersRequest {
+  string spu_id = 1;
+}
+
+message SellerInfo {
+  string seller_id = 1;
+  string seller_name = 2;
+}
+
+message GetSpuSellersResponse {
+  repeated SellerInfo sellers = 1;
+}
+
+// Return committed stock when a seller cancels a CONFIRMED sub-order (idempotent per sub_order_id)
+message ReturnStockRequest {
+  string sub_order_id = 1;
+  string order_id = 2;
+  repeated OrderItemInput items = 3;
+  string reason = 4;
+}
+
+message ReturnStockResponse {
+  bool success = 1;
+  bool changed = 2;            // false when already returned for this sub_order_id
+  string error_code = 3;
+  string message = 4;
 }

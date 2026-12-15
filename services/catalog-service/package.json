@@ -1,0 +1,7 @@
+{
+  "name": "catalog-service", "version": "1.0.0", "private": true, "type": "module",
+  "engines": {"node": ">=20"},
+  "scripts": {"dev": "node --watch src/index.js", "start": "node src/index.js", "seed": "node src/scripts/seed.js", "test": "node --test", "test:integration": "node scripts/run-integration.js"},
+  "dependencies": {"@aws-sdk/client-s3": "^3.900.0", "@aws-sdk/s3-request-presigner": "^3.900.0", "cors": "^2.8.5", "dotenv": "^16.4.7", "express": "^4.21.2", "express-rate-limit": "^7.5.0", "ioredis": "^5.4.2", "jsonwebtoken": "^9.0.2", "mongodb": "^6.20.0", "zod": "^3.24.0"},
+  "devDependencies": {"supertest": "^7.1.0"}
+}

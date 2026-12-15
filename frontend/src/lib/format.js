@@ -6,6 +6,18 @@ export const getErrorMessage = (error, fallback = 'Something went wrong. Please 
   return fallback;
 };
 
+/** 34990000 -> "34.990.000 ₫" */
+export const formatVnd = (amount) =>
+  `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} ₫`;
+
+/** Remaining time as "14:59" (never negative). */
+export const formatCountdown = (ms) => {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+};
+
 /** "just now", "5 minutes ago", "3 hours ago", "2 days ago" */
 export const timeAgo = (isoString) => {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(isoString).getTime()) / 1000));

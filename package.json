@@ -14,8 +14,27 @@
     "search:build-fbt": "npm --prefix services/search-service run build-fbt",
     "cart:dev": "npm --prefix services/cart-service run dev",
     "cart:start": "npm --prefix services/cart-service run start",
+    "inventory:dev": "npm --prefix services/inventory-service run dev",
+    "inventory:start": "npm --prefix services/inventory-service run start",
+    "inventory:init-db": "npm --prefix services/inventory-service run init-db",
+    "inventory:sync-redis": "npm --prefix services/inventory-service run sync-redis",
+    "inventory:assign-seller": "npm --prefix services/inventory-service run assign-seller --",
+    "review:dev": "npm --prefix services/review-service run dev",
+    "review:start": "npm --prefix services/review-service run start",
+    "notification:dev": "npm --prefix services/notification-service run dev",
+    "notification:start": "npm --prefix services/notification-service run start",
+    "notification:init-db": "npm --prefix services/notification-service run init-db",
+    "order:dev": "npm --prefix services/order-service run dev",
+    "order:start": "npm --prefix services/order-service run start",
+    "order:init-db": "npm --prefix services/order-service run init-db",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
-    "frontend:start": "npm --prefix frontend run start"
+    "frontend:start": "npm --prefix frontend run start",
+    "test:concurrency": "node scripts/test-concurrency.mjs",
+    "catalog:dev": "npm --prefix services/catalog-service run dev",
+    "catalog:start": "npm --prefix services/catalog-service start",
+    "catalog:seed": "npm --prefix services/catalog-service run seed",
+    "catalog:test": "npm --prefix services/catalog-service test",
+    "install:all": "npm --prefix services/auth-service install && npm --prefix services/catalog-service install && npm --prefix frontend install"
   }
 }

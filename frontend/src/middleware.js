@@ -19,7 +19,8 @@ export function middleware(request) {
   const isProtectedRoute =
     pathname.startsWith('/orders') ||
     pathname.startsWith('/checkout') ||
-    pathname.startsWith('/account');
+    pathname.startsWith('/account') ||
+    pathname.startsWith('/seller');
 
   // If user is not authenticated and tries to access protected pages
   if (isProtectedRoute && !isAuthenticated) {
@@ -37,5 +38,6 @@ export const config = {
     '/orders/:path*',
     '/checkout/:path*',
     '/account/:path*',
+    '/seller/:path*',
   ],
 };

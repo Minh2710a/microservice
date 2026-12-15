@@ -4,16 +4,21 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { useUserCart } from '@/lib/cartStore';
 import AmazonLogo from '@/components/AmazonLogo';
+import NotificationBell from '@/components/notifications/NotificationBell';
 import SessionsPanel from '@/components/account/SessionsPanel';
 import AddressesPanel from '@/components/account/AddressesPanel';
 import SellerPanel from '@/components/account/SellerPanel';
 import AdminSellerReview from '@/components/account/AdminSellerReview';
+import AdminDisputesPanel from '@/components/account/AdminDisputesPanel';
+import VouchersPanel from '@/components/seller/VouchersPanel';
 import styles from '@/components/account/account.module.css';
 
 export default function AccountSettingsPage() {
   const router = useRouter();
   const { user, loading, signout } = useAuth();
+  const { totalCount } = useUserCart(user?.id);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -25,16 +30,17 @@ export default function AccountSettingsPage() {
     <div className="site">
       <header className="site-header">
         <div className="header-inner">
-          <div className="brand">
+          <Link href="/" className="brand" style={{ textDecoration: 'none' }}>
             <AmazonLogo width={110} height={34} />
-            <span className="brand-label">PROJECT PREVIEW</span>
-          </div>
+          </Link>
           <nav aria-label="Main navigation">
-            <Link href="/">Your account</Link>
-            <Link href="/account" aria-current="page">Settings</Link>
+            <Link href="/">Home</Link>
+            <Link href="/checkout">Checkout{totalCount > 0 ? ` (${totalCount})` : ''}</Link>
             <Link href="/orders">Orders</Link>
-            <Link href="/checkout">Checkout</Link>
+            <Link href="/seller">Seller Central</Link>
+            <Link href="/account" aria-current="page">Your account</Link>
           </nav>
+          {user && <NotificationBell />}
           {user && (
             <button className="header-button" onClick={signout}>Sign out ↗</button>
           )}
@@ -71,14 +77,22 @@ export default function AccountSettingsPage() {
 
             <SessionsPanel />
             <AddressesPanel />
-            {user.role === 'admin' ? <AdminSellerReview /> : <SellerPanel />}
+            {user.role === 'admin' ? (
+              <>
+                <AdminSellerReview />
+                <AdminDisputesPanel />
+                <VouchersPanel />
+              </>
+            ) : (
+              <SellerPanel />
+            )}
           </>
         )}
       </main>
 
       <footer className="site-footer">
         <span>Amazon Clone</span>
-        <span>Authentication preview · Week 1</span>
+        <span>Microservices Commerce</span>
       </footer>
     </div>
   );
