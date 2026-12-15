@@ -439,7 +439,7 @@ export default function CheckoutPage() {
                     placeholder="Enter code (e.g. WELCOME50K)"
                     value={voucherInput}
                     onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
-                    style={{ flex: 1, border: '1px solid #c6cccd', borderRadius: 6, padding: '8px 10px', fontSize: 13 }}
+                    style={{ flex: 1, border: '1px solid rgba(148, 163, 184, 0.42)', borderRadius: 9999, padding: '10px 16px', fontSize: 13, background: 'rgba(255, 255, 255, 0.74)' }}
                     aria-label="Voucher code"
                   />
                   <button type="submit" className={styles.btn}>Apply</button>
@@ -551,8 +551,8 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* ------------------------------ demo lab ------------------------------ */}
-          {config?.demo_enabled && (
+          {/* ------------------------------ demo lab (admin only) ------------------------------ */}
+          {config?.demo_enabled && user?.role === 'admin' && (
             <section className={styles.demoBox} aria-labelledby="lab-heading">
               <h2 id="lab-heading">🧪 Demo lab</h2>
               <p className={styles.hint}>These tools exist only in development.</p>
@@ -594,7 +594,7 @@ export default function CheckoutPage() {
                   max={100}
                   value={flash.count}
                   onChange={(e) => setFlash((f) => ({ ...f, count: Math.min(100, Math.max(2, Number(e.target.value) || 2)) }))}
-                  style={{ width: 80, padding: '8px 10px', border: '1px solid #c6cccd', borderRadius: 6 }}
+                  style={{ width: 84, padding: '9px 14px', border: '1px solid rgba(148, 163, 184, 0.42)', borderRadius: 9999, background: 'rgba(255, 255, 255, 0.78)' }}
                 />
                 <button type="button" className={styles.btn} onClick={runFlashSale} disabled={flash.running || !hasFlash || !address}>
                   {flash.running ? 'Firing…' : 'Run flash sale'}
@@ -628,7 +628,7 @@ export default function CheckoutPage() {
                   max={50}
                   value={flashCoupon.count}
                   onChange={(e) => setFlashCoupon((f) => ({ ...f, count: Math.min(50, Math.max(2, Number(e.target.value) || 2)) }))}
-                  style={{ width: 80, padding: '8px 10px', border: '1px solid #c6cccd', borderRadius: 6 }}
+                  style={{ width: 84, padding: '9px 14px', border: '1px solid rgba(148, 163, 184, 0.42)', borderRadius: 9999, background: 'rgba(255, 255, 255, 0.78)' }}
                 />
                 <button type="button" className={styles.btn} onClick={runFlashCoupon} disabled={flashCoupon.running || !hasFlashVoucher || !address}>
                   {flashCoupon.running ? 'Firing…' : 'Run flash coupon'}

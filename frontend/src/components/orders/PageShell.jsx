@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import AmazonLogo from '@/components/AmazonLogo';
 import NotificationBell from '@/components/notifications/NotificationBell';
 
-/** Header + footer shared by the shopping pages (checkout, orders). */
+/** Header + footer shared by the shopping & seller pages (checkout, orders, seller, product). */
 export default function PageShell({ active, breadcrumb, title, children }) {
   const { user, signout } = useAuth();
 
@@ -13,22 +13,21 @@ export default function PageShell({ active, breadcrumb, title, children }) {
     <div className="site">
       <header className="site-header">
         <div className="header-inner">
-          <div className="brand">
+          <Link href="/" className="brand" style={{ textDecoration: 'none' }}>
             <AmazonLogo width={110} height={34} />
-            <span className="brand-label">PROJECT PREVIEW</span>
-          </div>
+          </Link>
           <nav aria-label="Main navigation">
-            <Link href="/">Your account</Link>
-            <Link href="/account">Settings</Link>
-            {(user?.role === 'seller' || user?.role === 'admin') && (
-              <Link href="/seller" aria-current={active === 'seller' ? 'page' : undefined}>Seller Central</Link>
-            )}
-            <Link href="/orders" aria-current={active === 'orders' ? 'page' : undefined}>Orders</Link>
             <Link href="/checkout" aria-current={active === 'checkout' ? 'page' : undefined}>Checkout</Link>
+            <Link href="/orders" aria-current={active === 'orders' ? 'page' : undefined}>Orders</Link>
+            <Link href="/seller" aria-current={active === 'seller' ? 'page' : undefined}>Seller Central</Link>
+            <Link href="/account" aria-current={active === 'account' ? 'page' : undefined}>Settings</Link>
+            <Link href="/" aria-current={active === 'home' ? 'page' : undefined}>Your account</Link>
           </nav>
           {user && <NotificationBell />}
-          {user && (
+          {user ? (
             <button className="header-button" onClick={signout}>Sign out ↗</button>
+          ) : (
+            <Link className="header-button" href="/signin">Sign in ↗</Link>
           )}
         </div>
       </header>
@@ -44,7 +43,7 @@ export default function PageShell({ active, breadcrumb, title, children }) {
 
       <footer className="site-footer">
         <span>Amazon Clone</span>
-        <span>Authentication preview · Week 1</span>
+        <span>Microservices Commerce</span>
       </footer>
     </div>
   );

@@ -53,11 +53,20 @@ export default function SellerCentralPage() {
       {authLoading || !user ? (
         <p className="muted" role="status">Checking session…</p>
       ) : !isSeller ? (
-        <section className={orderStyles.card}>
-          <p className={orderStyles.empty}>Seller Central is for seller accounts.</p>
-          <Link className={`${orderStyles.btn} ${orderStyles.btnPrimary}`} href="/account" style={{ marginTop: 14 }}>
-            Apply to become a seller →
-          </Link>
+        <section className={`${orderStyles.card} ${styles.accessNotice}`}>
+          <span className={styles.accessIcon} aria-hidden="true">🔒</span>
+          <h2>Seller account required</h2>
+          <p className={orderStyles.hint} style={{ maxWidth: 460, margin: '8px auto 0', fontSize: 13 }}>
+            You are currently signed in as a <strong>{user.role}</strong>. Seller Central is only available for approved Seller or Admin accounts.
+          </p>
+          <div className={orderStyles.btnRow} style={{ justifyContent: 'center', marginTop: 20 }}>
+            <Link className={`${orderStyles.btn} ${orderStyles.btnPrimary}`} href="/account">
+              Apply to become a seller →
+            </Link>
+            <Link className={orderStyles.btn} href="/checkout">
+              Back to shopping
+            </Link>
+          </div>
         </section>
       ) : (
         <div className={orderStyles.stack}>

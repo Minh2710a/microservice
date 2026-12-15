@@ -1,6 +1,24 @@
+.accessNotice {
+  text-align: center;
+  padding: 46px 28px;
+}
+
+.accessIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 14px;
+  font-size: 28px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(254, 243, 199, 0.65));
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 16px;
 }
 
@@ -11,10 +29,10 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
-  border-radius: 24px;
-  padding: 18px 20px;
+  border-radius: 26px;
+  padding: 20px 22px;
   box-shadow: var(--glass-shadow);
-  transition: transform 0.3s var(--spring), box-shadow 0.3s var(--spring), border-color 0.3s var(--spring);
+  transition: transform 0.32s var(--spring), box-shadow 0.32s var(--spring), border-color 0.32s var(--spring), background 0.32s var(--spring);
 }
 
 .cardStat::after {
@@ -27,7 +45,7 @@
   transition: opacity 0.35s ease;
   background: radial-gradient(
     260px circle at var(--lg-x, 50%) var(--lg-y, 50%),
-    rgba(255, 255, 255, 0.58),
+    rgba(255, 255, 255, 0.62),
     transparent 65%
   );
   z-index: 1;
@@ -39,8 +57,9 @@
 }
 
 .cardStat:hover {
-  transform: translateY(-3px) scale(1.015);
+  transform: translateY(-4px) scale(1.02);
   border-color: var(--glass-border-hover);
+  background: var(--glass-bg-strong);
   box-shadow: var(--glass-shadow-hover);
 }
 
@@ -55,14 +74,14 @@
 
 .cardStat strong {
   display: block;
-  font-size: 22px;
-  margin-top: 5px;
+  font-size: 23px;
+  margin-top: 6px;
   color: #0f172a;
 }
 
 .cardWarn {
-  background: linear-gradient(140deg, rgba(254, 242, 242, 0.78), rgba(255, 255, 255, 0.5));
-  border-color: rgba(239, 68, 68, 0.35);
+  background: linear-gradient(140deg, rgba(254, 242, 242, 0.8), rgba(255, 255, 255, 0.52));
+  border-color: rgba(239, 68, 68, 0.38);
 }
 
 .cardWarn strong {
@@ -73,8 +92,14 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  height: 166px;
-  padding-top: 12px;
+  height: 176px;
+  padding: 18px 16px 12px;
+  margin-top: 12px;
+  background: rgba(255, 255, 255, 0.44);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .barCol {
@@ -90,15 +115,15 @@
 .bar {
   width: 100%;
   background: linear-gradient(180deg, #10b981, #047857);
-  border-radius: 9999px 9999px 6px 6px;
-  min-height: 4px;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+  border-radius: 9999px 9999px 8px 8px;
+  min-height: 5px;
+  box-shadow: 0 6px 14px rgba(16, 185, 129, 0.28);
   transition: transform 0.25s var(--spring), filter 0.25s ease;
 }
 
 .barCol:hover .bar {
   transform: scaleY(1.06);
-  filter: brightness(1.1);
+  filter: brightness(1.12);
 }
 
 .barLabel {
@@ -112,47 +137,60 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 12px 0 6px;
+  margin: 12px 0 10px;
 }
 
 .tab {
   font-size: 12px;
   font-weight: 600;
-  padding: 7px 15px;
+  padding: 8px 16px;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.85);
   background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
   color: #334155;
-  transition: transform 0.22s var(--spring), background 0.22s var(--spring), box-shadow 0.22s var(--spring);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.24s var(--spring), background 0.24s var(--spring), box-shadow 0.24s var(--spring);
 }
 
 .tab:hover {
-  background: rgba(255, 255, 255, 0.92);
-  transform: translateY(-1.5px);
+  background: rgba(255, 255, 255, 0.94);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.09);
+}
+
+.tab:active {
+  transform: translateY(0) scale(0.96);
 }
 
 .tabOn {
   background: linear-gradient(135deg, #0f172a, #1e293b);
   color: #fff;
   border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.26);
 }
 
 .tabOn:hover {
   background: linear-gradient(135deg, #1e293b, #334155);
 }
 
+/* Floating inner glass cards for each sub-order / return request */
 .pkg {
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
-  padding: 16px 12px;
-  margin: 0 -12px;
-  border-radius: 18px;
-  transition: background 0.25s var(--spring);
+  background: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 22px;
+  padding: 18px 20px;
+  margin-top: 14px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.28s var(--spring), background 0.28s var(--spring), box-shadow 0.28s var(--spring), border-color 0.28s var(--spring);
 }
 
 .pkg:hover {
-  background: rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.96);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .pkgHead {
@@ -166,7 +204,7 @@
 .shipTo {
   font-size: 12px;
   color: #475569;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .actions {
@@ -181,42 +219,51 @@
 .actions select,
 .inlineNum {
   border: 1px solid rgba(148, 163, 184, 0.42);
-  border-radius: 14px;
-  padding: 8px 12px;
+  border-radius: 9999px;
+  padding: 8px 14px;
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.74);
+  background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(10px);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.actions input:hover,
+.actions select:hover,
+.inlineNum:hover {
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .actions input:focus,
 .actions select:focus,
 .inlineNum:focus {
   outline: none;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.98);
   border-color: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
 }
 
+/* Floating glass rows for Inventory SKUs & Vouchers */
 .stockRow {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
   align-items: center;
-  padding: 13px 12px;
-  margin: 0 -12px;
-  border-radius: 16px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
-  transition: background 0.25s var(--spring);
+  padding: 14px 16px;
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.48);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  border-radius: 20px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  transition: transform 0.26s var(--spring), background 0.26s var(--spring), box-shadow 0.26s var(--spring), border-color 0.26s var(--spring);
 }
 
 .stockRow:hover {
-  background: rgba(255, 255, 255, 0.48);
-}
-
-.stockRow:last-child {
-  border-bottom: 0;
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.96);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
 }
 
 .twoCols {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { orderApi } from '@/lib/servicesApi';
 import { formatVnd, getErrorMessage } from '@/lib/format';
 import { StatusBadge, SubOrderStepper } from '@/components/orders/orderUi';
@@ -25,6 +26,7 @@ const ACTION_LABEL = {
 
 /** Fulfilment queue: every button is an allowed transition of the strict state machine. */
 export default function PackagesPanel({ onChanged }) {
+  const { user } = useAuth();
   const [status, setStatus] = useState('');
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -195,7 +197,7 @@ export default function PackagesPanel({ onChanged }) {
                     </button>
                   )}
 
-                  {pkg.status !== 'SHIPPING' && (
+                  {user?.role === 'admin' && pkg.status !== 'SHIPPING' && (
                     <button type="button" className={orderStyles.btn} disabled={Boolean(busy)} onClick={() => move(pkg, 'DELIVERED')} title="Demo: the server refuses to skip steps">
                       Try skipping to Delivered
                     </button>

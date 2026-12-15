@@ -28,15 +28,15 @@ export default function AccountSettingsPage() {
     <div className="site">
       <header className="site-header">
         <div className="header-inner">
-          <div className="brand">
+          <Link href="/" className="brand" style={{ textDecoration: 'none' }}>
             <AmazonLogo width={110} height={34} />
-            <span className="brand-label">PROJECT PREVIEW</span>
-          </div>
+          </Link>
           <nav aria-label="Main navigation">
-            <Link href="/">Your account</Link>
-            <Link href="/account" aria-current="page">Settings</Link>
-            <Link href="/orders">Orders</Link>
             <Link href="/checkout">Checkout</Link>
+            <Link href="/orders">Orders</Link>
+            <Link href="/seller">Seller Central</Link>
+            <Link href="/account" aria-current="page">Settings</Link>
+            <Link href="/">Your account</Link>
           </nav>
           {user && <NotificationBell />}
           {user && (
@@ -90,7 +90,7 @@ export default function AccountSettingsPage() {
 
       <footer className="site-footer">
         <span>Amazon Clone</span>
-        <span>Authentication preview · Week 1</span>
+        <span>Microservices Commerce</span>
       </footer>
     </div>
   );
