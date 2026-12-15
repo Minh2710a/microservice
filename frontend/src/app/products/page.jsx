@@ -5,14 +5,16 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import PageShell from '@/components/orders/PageShell';
 import orderStyles from '@/components/orders/orders.module.css';
-import { readCatalog } from '@/lib/catalog';
+import { readCatalog, writeCatalog } from '@/lib/catalog';
 
 export default function ProductsPage() {
   const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const isStaff = ['admin', 'seller'].includes(user?.role);
 
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
+  const [deletingId, setDeletingId] = useState('');
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [specs, setSpecs] = useState('');
@@ -58,6 +60,20 @@ export default function ProductsPage() {
     const next = params.toString() ? `&${params}` : '';
     if (next === filter && page === 1) setLoading(false);
     setFilter(next);
+  }
+
+  async function handleDelete(p) {
+    if (!window.confirm(`Delete "${p.name}" from Catalog? This removes the SPU, SKUs, and offers.`)) return;
+    setDeletingId(p._id);
+    setError('');
+    try {
+      await writeCatalog('DELETE', `/products/${p._id}`);
+      setProducts((prev) => prev.filter((item) => item._id !== p._id));
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Unable to delete product.');
+    } finally {
+      setDeletingId('');
+    }
   }
 
   return (
@@ -185,9 +201,23 @@ export default function ProductsPage() {
                       )}
                     </div>
 
-                    <Link href={`/catalog/${p._id}`} className={`${orderStyles.btn} ${orderStyles.btnPrimary}`} style={{ textAlign: 'center' }}>
-                      Select variants &amp; Buy Box →
-                    </Link>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <Link href={`/catalog/${p._id}`} className={`${orderStyles.btn} ${orderStyles.btnPrimary}`} style={{ flex: 1, textAlign: 'center' }}>
+                        Select variants &amp; Buy Box →
+                      </Link>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className={`${orderStyles.btn} ${orderStyles.btnDanger}`}
+                          style={{ padding: '8px 12px', fontSize: 12 }}
+                          disabled={deletingId === p._id}
+                          onClick={() => handleDelete(p)}
+                          title="Delete product from Catalog"
+                        >
+                          {deletingId === p._id ? '…' : '🗑'}
+                        </button>
+                      )}
+                    </div>
                   </article>
                 );
               })}

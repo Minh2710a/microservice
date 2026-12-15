@@ -32,6 +32,12 @@ const actions = {
     path: '/products/SPU_ID',
     body: { description: 'Updated description' },
   },
+  deleteProduct: {
+    title: 'Delete SPU (Product)',
+    method: 'DELETE',
+    path: '/products/SPU_ID',
+    body: null,
+  },
   seller: {
     title: 'Approve / Update Seller',
     method: 'PUT',
@@ -68,7 +74,13 @@ export default function ManageCatalogPage() {
     setOutput(null);
     try {
       if (user.role === 'admin' && action === 'offer') throw new Error('Select an admin operation');
-      setOutput(await writeCatalog(actions[action].method, path, JSON.parse(body)));
+      const method = actions[action].method;
+      if (method === 'DELETE' && !window.confirm(`Delete catalog resource at ${path}? This removes the SPU, SKUs, and offers.`)) {
+        setBusy(false);
+        return;
+      }
+      const payload = method === 'DELETE' ? undefined : JSON.parse(body);
+      setOutput(await writeCatalog(method, path, payload));
     } catch (err) {
       setError(err.response?.data ? JSON.stringify(err.response.data, null, 2) : err.message);
     } finally {
@@ -139,7 +151,7 @@ export default function ManageCatalogPage() {
                     const a = actions[e.target.value];
                     setAction(e.target.value);
                     setPath(a.path);
-                    setBody(JSON.stringify(a.body, null, 2));
+                    setBody(a.body ? JSON.stringify(a.body, null, 2) : '');
                   }}
                 >
                   {user.role === 'admin' && <option value="" disabled>Choose an admin operation</option>}
@@ -160,25 +172,27 @@ export default function ManageCatalogPage() {
                 <span className={orderStyles.badge} style={{ padding: '9px 14px' }}>{actions[action].method}</span>
               </div>
 
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600 }}>
-                JSON Payload
-                <textarea
-                  value={body}
-                  onChange={(e) => setBody(e.target.value)}
-                  required
-                  style={{ minHeight: 150, padding: 12, borderRadius: 14, border: '1px solid rgba(148,163,184,0.45)', background: 'rgba(255,255,255,0.85)', fontFamily: 'monospace', fontSize: 13 }}
-                />
-              </label>
+              {actions[action].method !== 'DELETE' && (
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                  JSON Payload
+                  <textarea
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    required
+                    style={{ minHeight: 150, padding: 12, borderRadius: 14, border: '1px solid rgba(148,163,184,0.45)', background: 'rgba(255,255,255,0.85)', fontFamily: 'monospace', fontSize: 13 }}
+                  />
+                </label>
+              )}
               <p className={orderStyles.hint}>
                 Default currency is VND (e.g. <code>34990000</code> = 34.990.000 ₫). Specs are validated against the selected category&apos;s attribute definitions.
               </p>
               <div>
                 <button
                   type="submit"
-                  className={`${orderStyles.btn} ${orderStyles.btnPrimary}`}
+                  className={`${orderStyles.btn} ${actions[action].method === 'DELETE' ? orderStyles.btnDanger : orderStyles.btnPrimary}`}
                   disabled={busy || (user.role === 'admin' && action === 'offer')}
                 >
-                  {busy ? 'Saving…' : 'Save changes'}
+                  {busy ? 'Processing…' : actions[action].method === 'DELETE' ? '🗑 Delete Product' : 'Save changes'}
                 </button>
               </div>
             </form>

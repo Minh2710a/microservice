@@ -99,6 +99,17 @@ export function catalogRoutes({ db, redis, env, cache, media, writeLimiter }) {
     await cache.invalidate(productId);
     res.json({ success: true });
   }));
+  router.delete('/products/:id', ...admin, asyncRoute(async (req, res) => {
+    const productId = id.parse(req.params.id);
+    await mustFind('products', productId);
+    await Promise.all([
+      db.collection('offers').deleteMany({ spuId: productId }),
+      db.collection('skus').deleteMany({ spuId: productId }),
+      db.collection('products').deleteOne({ _id: productId }),
+    ]);
+    await cache.invalidate(productId);
+    res.json({ success: true, deletedId: productId });
+  }));
   router.post('/products/:id/skus', ...admin, asyncRoute(async (req, res) => {
     const spuId = id.parse(req.params.id);
     const input = skuInput.parse(req.body);

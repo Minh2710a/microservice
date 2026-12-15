@@ -1,4 +1,4 @@
-import { listSkus, getSku, resetFlashSale, listSellerItems, restockSku, updateSkuImage } from '../services/inventory.service.js';
+import { listSkus, getSku, resetFlashSale, listSellerItems, restockSku, updateSkuImage, deleteSku } from '../services/inventory.service.js';
 
 const serverError = (res, error, label) => {
   console.error(`[${label}]:`, error);
@@ -98,5 +98,22 @@ export const updateImage = async (req, res) => {
     return res.status(200).json({ success: true, sku: result.sku });
   } catch (error) {
     return serverError(res, error, 'UpdateImage Controller Error');
+  }
+};
+
+/** DELETE /api/inventory/seller/skus/:skuId */
+export const removeSku = async (req, res) => {
+  try {
+    const result = await deleteSku({
+      skuId: req.params.skuId,
+      userId: req.user.userId,
+      isAdmin: req.user.role === 'admin',
+    });
+    if (result.error) {
+      return res.status(result.error.status).json({ success: false, code: result.error.code, message: result.error.message });
+    }
+    return res.status(200).json({ success: true, deleted: result.deleted });
+  } catch (error) {
+    return serverError(res, error, 'DeleteSku Controller Error');
   }
 };

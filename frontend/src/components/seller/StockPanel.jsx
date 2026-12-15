@@ -125,6 +125,28 @@ export default function StockPanel({ onItems, refreshSignal = 0 }) {
     }
   };
 
+  const deleteProduct = async (item) => {
+    if (!window.confirm(`Delete "${item.product_title}" (${item.sku_id})? This cannot be undone.`)) {
+      return;
+    }
+    setBusy(`delete:${item.sku_id}`);
+    setError('');
+    setNotice('');
+    try {
+      await inventoryApi.delete(`/api/inventory/seller/skus/${item.sku_id}`);
+      setNotice(`Deleted ${item.product_title} (${item.sku_id}).`);
+      if (photoEditSku === item.sku_id) {
+        setPhotoEditSku('');
+        setPhotoUrlDraft('');
+      }
+      await load();
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not delete product.'));
+    } finally {
+      setBusy('');
+    }
+  };
+
   const shown = lowOnly ? items.filter((i) => i.low_stock) : items;
   const lowCount = items.filter((i) => i.low_stock).length;
 
@@ -212,6 +234,16 @@ export default function StockPanel({ onItems, refreshSignal = 0 }) {
                     onClick={() => restock(item)}
                   >
                     {busy === item.sku_id ? 'Adding…' : '+ Restock'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`${orderStyles.btn} ${orderStyles.btnDanger}`}
+                    style={{ padding: '7px 13px', fontSize: 12 }}
+                    disabled={busy === `delete:${item.sku_id}` || item.reserved_stock > 0}
+                    title={item.reserved_stock > 0 ? 'Cannot delete while reserved in active checkouts' : 'Delete product'}
+                    onClick={() => deleteProduct(item)}
+                  >
+                    {busy === `delete:${item.sku_id}` ? 'Deleting…' : '🗑 Delete'}
                   </button>
                 </div>
               </div>

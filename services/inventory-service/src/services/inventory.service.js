@@ -808,3 +808,40 @@ export const updateSkuImage = async ({ skuId, userId, isAdmin, thumbnailUrl }) =
     },
   };
 };
+
+/**
+ * Seller Central: delete a SKU (seller can delete own SKUs; admin can delete any SKU).
+ * Blocks deletion if there are active checkout reservations (`reserved_stock > 0`).
+ */
+export const deleteSku = async ({ skuId, userId, isAdmin }) => {
+  const found = await query(
+    'SELECT sku_id, seller_id, product_title, reserved_stock FROM inventory WHERE sku_id = $1',
+    [skuId]
+  );
+  if (found.rowCount === 0) {
+    return { error: { status: 404, code: 'SKU_NOT_FOUND', message: 'SKU not found.' } };
+  }
+  const row = found.rows[0];
+  if (!isAdmin && row.seller_id !== userId) {
+    return { error: { status: 403, code: 'FORBIDDEN', message: 'You can only delete your own products.' } };
+  }
+  if (Number(row.reserved_stock) > 0) {
+    return {
+      error: {
+        status: 409,
+        code: 'HAS_ACTIVE_RESERVATIONS',
+        message: 'Cannot delete this product while customers have active checkout reservations.',
+      },
+    };
+  }
+
+  await withTransaction(async (client) => {
+    await client.query('DELETE FROM inventory_ledger WHERE sku_id = $1', [skuId]);
+    await client.query('DELETE FROM stock_reservation_items WHERE sku_id = $1', [skuId]);
+    await client.query('DELETE FROM inventory WHERE sku_id = $1', [skuId]);
+  });
+
+  redis.del(stockKey(skuId)).catch(() => {});
+
+  return { deleted: { sku_id: row.sku_id, product_title: row.product_title } };
+};

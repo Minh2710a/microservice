@@ -2,19 +2,25 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import PageShell from '@/components/orders/PageShell';
 import orderStyles from '@/components/orders/orders.module.css';
-import { readCatalog, money } from '@/lib/catalog';
+import { readCatalog, writeCatalog, money } from '@/lib/catalog';
 
 function ProductDetail({ product }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { addItem, qtyBySku, error: cartError } = useCart();
   const [attributes, setAttributes] = useState(() =>
     Object.fromEntries((product.skus[0]?.attributes || []).map((a) => [a.key, a.value]))
   );
   const [offerId, setOfferId] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [addedNotice, setAddedNotice] = useState('');
 
   const sku = product.skus.find((s) =>
@@ -49,13 +55,28 @@ function ProductDetail({ product }) {
     }
   };
 
+  const handleDeleteProduct = async () => {
+    if (!window.confirm(`Delete "${product.name}" from Catalog? This will remove the SPU, all its SKUs, and offers.`)) {
+      return;
+    }
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await writeCatalog('DELETE', `/products/${product._id}`);
+      router.push('/products');
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || err.message || 'Unable to delete product.');
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className={orderStyles.grid}>
       <div className={orderStyles.stack}>
         <section className={orderStyles.card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
             <span className={orderStyles.badge}>{product.brand}</span>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {product.inventorySpuId && (
                 <Link href={`/products/${product.inventorySpuId}`} className={orderStyles.btn} style={{ padding: '6px 12px', fontSize: 12 }}>
                   Reviews &amp; Q&amp;A →
@@ -64,8 +85,20 @@ function ProductDetail({ product }) {
               <Link href="/products" className={orderStyles.btn} style={{ padding: '6px 12px', fontSize: 12 }}>
                 ← Back to Catalog
               </Link>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className={`${orderStyles.btn} ${orderStyles.btnDanger}`}
+                  style={{ padding: '6px 12px', fontSize: 12 }}
+                  disabled={deleting}
+                  onClick={handleDeleteProduct}
+                >
+                  {deleting ? 'Deleting…' : '🗑 Delete Product'}
+                </button>
+              )}
             </div>
           </div>
+          {deleteError && <div role="alert" className={`${orderStyles.notice} ${orderStyles.noticeError}`} style={{ marginBottom: 14 }}>{deleteError}</div>}
 
           {product.media.length === 0 ? (
             <div style={{ aspectRatio: '16 / 9', borderRadius: 18, display: 'grid', placeItems: 'center', background: 'rgba(226,232,240,0.45)', color: '#64748b', marginBottom: 16 }}>
