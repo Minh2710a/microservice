@@ -20,6 +20,8 @@ export default function PageShell({ active, breadcrumb, title, children }) {
           </Link>
           <nav aria-label="Main navigation">
             <Link href="/" aria-current={active === 'home' ? 'page' : undefined}>Home</Link>
+            <Link href="/search" aria-current={active === 'search' ? 'page' : undefined}>Search</Link>
+            <Link href="/cart" aria-current={active === 'cart' ? 'page' : undefined}>Cart</Link>
             <Link href="/checkout" aria-current={active === 'checkout' ? 'page' : undefined}>
               Checkout{totalCount > 0 ? ` (${totalCount})` : ''}
             </Link>

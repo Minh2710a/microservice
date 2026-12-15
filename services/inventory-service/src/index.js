@@ -12,10 +12,18 @@ import { startInventoryMessaging } from './messaging/inventory.messaging.js';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 4004;
+const PORT = process.env.PORT || 4008;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
-const allowedOrigins = [CLIENT_URL, 'http://localhost:3000', 'http://127.0.0.1:3000'];
+if (process.env.TRUST_PROXY || process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+}
+
+const allowedOrigins = [
+  ...CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean),
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
 
 app.use(
   cors({

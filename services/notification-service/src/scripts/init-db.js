@@ -4,7 +4,11 @@ const initDb = async () => {
   console.log('[Notification Migration] Starting database initialization...');
 
   try {
-    await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    try {
+      await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    } catch (extErr) {
+      console.warn('[Notification Migration] Skipping CREATE EXTENSION pgcrypto:', extErr.message);
+    }
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS notifications (

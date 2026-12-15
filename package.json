@@ -35,6 +35,6 @@
     "catalog:start": "npm --prefix services/catalog-service start",
     "catalog:seed": "npm --prefix services/catalog-service run seed",
     "catalog:test": "npm --prefix services/catalog-service test",
-    "install:all": "npm --prefix services/auth-service install && npm --prefix services/catalog-service install && npm --prefix frontend install"
+    "install:all": "npm install && npm --prefix services/auth-service install && npm --prefix services/catalog-service install && npm --prefix services/search-service install && npm --prefix services/cart-service install && npm --prefix services/inventory-service install && npm --prefix services/order-service install && npm --prefix services/review-service install && npm --prefix services/notification-service install && npm --prefix frontend install"
   }
 }

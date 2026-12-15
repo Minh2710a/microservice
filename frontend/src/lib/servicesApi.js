@@ -1,11 +1,11 @@
 import { createApiClient } from '@/lib/axios';
 
-const INVENTORY_BASE_URL = process.env.NEXT_PUBLIC_INVENTORY_API_URL || 'http://localhost:4004';
+const INVENTORY_BASE_URL = process.env.NEXT_PUBLIC_INVENTORY_API_URL || 'http://localhost:4008';
 const ORDER_BASE_URL = process.env.NEXT_PUBLIC_ORDER_API_URL || 'http://localhost:4005';
 const REVIEW_BASE_URL = process.env.NEXT_PUBLIC_REVIEW_API_URL || 'http://localhost:4006';
 export const NOTIFICATION_BASE_URL = process.env.NEXT_PUBLIC_NOTIFICATION_API_URL || 'http://localhost:4007';
 
-/** inventory-service (:4004) - products, live stock, flash-sale demo tools */
+/** inventory-service (:4008) - products, live stock, flash-sale demo tools */
 export const inventoryApi = createApiClient(INVENTORY_BASE_URL);
 
 /** order-service (:4005) - checkout, orders, payments */

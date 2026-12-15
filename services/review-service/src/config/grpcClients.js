@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import grpc from '@grpc/grpc-js';
@@ -7,8 +8,10 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// services/review-service/src/config -> repo root /proto
-const PROTO_DIR = path.resolve(__dirname, '../../../../proto');
+const monorepoProtoDir = path.resolve(__dirname, '../../../../proto');
+const localProtoDir = path.resolve(__dirname, '../../proto');
+const PROTO_DIR =
+  process.env.PROTO_DIR || (fs.existsSync(monorepoProtoDir) ? monorepoProtoDir : localProtoDir);
 
 const TIMEOUT_MS = Number(process.env.GRPC_TIMEOUT_MS) || 5000;
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';

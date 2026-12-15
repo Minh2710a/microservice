@@ -6,7 +6,7 @@ let client = null;
 const getClient = () => {
   if (!client) {
     const { inventory } = loadProto('inventory.proto');
-    const url = process.env.INVENTORY_GRPC_URL || 'localhost:50055';
+    const url = process.env.INVENTORY_GRPC_URL || 'localhost:50054';
     client = new inventory.InventoryService(url, grpc.credentials.createInsecure(), CHANNEL_OPTIONS);
   }
   return client;

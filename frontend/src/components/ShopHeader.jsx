@@ -21,11 +21,14 @@ export default function ShopHeader() {
           <span className="brand-label">PROJECT PREVIEW</span>
         </div>
         <nav>
+          <Link href="/">Home</Link>
           <Link href="/search">Search</Link>
           <Link href="/cart">
             Cart {count > 0 && <span className={styles.badge}>{count}</span>}
           </Link>
-          <Link href="/">Your account</Link>
+          <Link href="/checkout">Checkout</Link>
+          <Link href="/orders">Orders</Link>
+          <Link href="/account">Your account</Link>
         </nav>
       </div>
     </header>

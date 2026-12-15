@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import grpc from '@grpc/grpc-js';
@@ -12,8 +13,11 @@ import {
 } from '../services/inventory.service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// services/inventory-service/src/grpc -> repo root /proto
-export const PROTO_PATH = path.resolve(__dirname, '../../../../proto/inventory.proto');
+// Supports monorepo (../../../../proto) and standalone Railway service (../../proto)
+const monorepoProtoPath = path.resolve(__dirname, '../../../../proto/inventory.proto');
+const localProtoPath = path.resolve(__dirname, '../../proto/inventory.proto');
+export const PROTO_PATH =
+  process.env.PROTO_PATH || (fs.existsSync(monorepoProtoPath) ? monorepoProtoPath : localProtoPath);
 
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';
 
@@ -71,6 +75,12 @@ export const startGrpcServer = () =>
           reason: req.reason,
         })
       ),
+      CheckStock: handler(async (req) => {
+        const skus = await getSkuSnapshots(req.skus);
+        return {
+          items: skus.map((s) => ({ sku: s.sku_id, available: s.available_stock })),
+        };
+      }),
       GetSkuSnapshots: handler(async (req) => ({ skus: await getSkuSnapshots(req.sku_ids) })),
       GetSpuSellers: handler(async (req) => ({ sellers: await getSpuSellers(req.spu_id) })),
     });

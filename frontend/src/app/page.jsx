@@ -59,7 +59,7 @@ export default function HomePage() {
         }
       })
       .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err, 'Unable to load products. Is inventory-service (:4004) running?'));
+        if (!cancelled) setError(getErrorMessage(err, 'Unable to load products. Is inventory-service (:4008) running?'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -102,6 +102,8 @@ export default function HomePage() {
           </Link>
           <nav aria-label="Main navigation">
             <Link href="/" aria-current="page">Home</Link>
+            <Link href="/search">Search</Link>
+            <Link href="/cart">Cart</Link>
             <Link href="/checkout">Checkout{totalCount > 0 ? ` (${totalCount})` : ''}</Link>
             <Link href="/orders">Orders</Link>
             <Link href="/seller">Seller Central</Link>
