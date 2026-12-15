@@ -4,6 +4,8 @@
   "private": true,
   "description": "Amazon Clone Microservices - Week 1 Authentication",
   "scripts": {
+    "start": "node scripts/gateway.mjs",
+    "gateway:install": "node scripts/gateway-install.mjs",
     "auth:dev": "npm --prefix services/auth-service run dev",
     "auth:start": "npm --prefix services/auth-service run start",
     "auth:init-db": "npm --prefix services/auth-service run init-db",
