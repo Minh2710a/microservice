@@ -37,44 +37,48 @@ export const getCart = async (req, res, next) => {
   }
 };
 
-// body: { productId, sku, qty }
+// body: { productId, sku, qty, name?, price?, thumbnailUrl?, spuId? }
 export const addItem = async (req, res, next) => {
   try {
-    const { productId, sku } = req.body;
+    const { sku } = req.body;
+    const productId = req.body.productId || req.body.spuId || sku;
     const qty = req.body.qty === undefined ? 1 : parseQty(req.body.qty);
 
-    if (!productId || !sku) {
-      return res.status(400).json({ success: false, message: 'productId and sku are required' });
+    if (!sku) {
+      return res.status(400).json({ success: false, message: 'sku is required' });
     }
     if (!qty) return res.status(400).json({ success: false, message: 'qty must be 1-99' });
 
-    // ten va gia lay tu catalog, khong tin gia client gui len
-    const prices = await priceDriftService.fetchPrices([productId]);
+    // ten va gia lay tu inventory-service (hoac catalog-service), khong tin gia client gui len
+    const prices = await priceDriftService.fetchPrices([productId], [sku]);
     let name;
     let price;
+    let thumbnailUrl = req.body.thumbnailUrl || '';
+    let spuId = req.body.spuId || productId;
 
     if (prices && prices[sku]) {
-      if (!prices[sku].is_active) {
+      if (prices[sku].is_active === false) {
         return res.status(409).json({ success: false, message: 'Product is not available' });
       }
       name = prices[sku].name;
       price = prices[sku].price;
-    } else if (prices) {
-      // catalog chay nhung khong co sp nay
-      return res.status(404).json({ success: false, message: 'Product not found' });
+      thumbnailUrl = prices[sku].thumbnailUrl || thumbnailUrl;
+      spuId = prices[sku].spuId || spuId;
     } else if (
       (process.env.NODE_ENV !== 'production' || process.env.ALLOW_CLIENT_ITEM_FALLBACK === 'true') &&
       req.body.name &&
-      req.body.price
+      req.body.price !== undefined
     ) {
-      // catalog-service chua chay: cho phep lay tam tu body khi dev hoac bat ALLOW_CLIENT_ITEM_FALLBACK
+      // inventory/catalog-service chua chay: cho phep lay tam tu body khi dev hoac bat ALLOW_CLIENT_ITEM_FALLBACK
       name = req.body.name;
       price = Number(req.body.price);
+    } else if (prices) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
     } else {
-      return res.status(503).json({ success: false, message: 'Catalog service unavailable' });
+      return res.status(503).json({ success: false, message: 'Inventory/Catalog service unavailable' });
     }
 
-    await cartService.addItem(req.cartOwner, { productId, sku, name, qty, priceAtAdd: price });
+    await cartService.addItem(req.cartOwner, { productId, spuId, sku, name, thumbnailUrl, qty, priceAtAdd: price });
     await sendCart(req, res, 201);
   } catch (err) {
     next(err);
@@ -97,6 +101,15 @@ export const updateItemQty = async (req, res, next) => {
 export const removeItem = async (req, res, next) => {
   try {
     await cartService.removeItem(req.cartOwner, req.params.sku);
+    await sendCart(req, res);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const clearCart = async (req, res, next) => {
+  try {
+    await cartService.clearCart(req.cartOwner);
     await sendCart(req, res);
   } catch (err) {
     next(err);
@@ -145,13 +158,16 @@ export const removeSavedItem = async (req, res, next) => {
   }
 };
 
-// cap nhat priceAtAdd theo gia moi nhat cua catalog
+// cap nhat priceAtAdd theo gia moi nhat cua inventory/catalog
 export const acceptPriceChanges = async (req, res, next) => {
   try {
     const items = await cartService.getItems(req.cartOwner);
-    const prices = await priceDriftService.fetchPrices(items.map((i) => i.productId));
+    const prices = await priceDriftService.fetchPrices(
+      items.map((i) => i.productId),
+      items.map((i) => i.sku)
+    );
     if (!prices) {
-      return res.status(503).json({ success: false, message: 'Catalog service unavailable' });
+      return res.status(503).json({ success: false, message: 'Inventory/Catalog service unavailable' });
     }
 
     const priceBySku = {};

@@ -1,9 +1,17 @@
 [
   ["LAP-DELL-01", "ACC-MOU-01", "ACC-BAG-01"],
-  ["LAP-DELL-02", "ACC-MOU-01"],
+  ["LAP-DELL-02", "ACC-MOU-01", "sku-anker-737"],
   ["LAP-ASUS-01", "ACC-BAG-01"],
   ["LAP-ASUS-01", "ACC-MOU-01", "ACC-BAG-01"],
   ["LAP-HP-01", "ACC-BAG-01"],
-  ["LAP-APL-01", "ACC-MOU-01"],
-  ["LAP-LEN-01", "ACC-MOU-01", "ACC-BAG-01"]
+  ["LAP-APL-01", "ACC-MOU-01", "sku-airpods-pro2"],
+  ["LAP-LEN-01", "ACC-MOU-01", "ACC-BAG-01"],
+  ["sku-ip16pm-titan-256", "sku-airpods-pro2", "sku-anker-nano-20w"],
+  ["sku-ip16pm-black-512", "sku-airpods-pro2", "sku-anker-737"],
+  ["sku-ip16p-desert-256", "sku-anker-nano-20w", "sku-aw-s10-46"],
+  ["sku-mbp14-m4-16", "sku-logitech-mx3s", "ACC-BAG-01"],
+  ["sku-mba15-m3-16", "sku-logitech-mx3s", "sku-anker-737"],
+  ["sku-choco-lindt-85", "sku-choco-ferrero-24", "sku-drink-uji-matcha"],
+  ["sku-choco-godiva-gold", "sku-choco-royce-nama", "sku-drink-sbux-coldbrew"],
+  ["sku-drink-sbux-coldbrew", "sku-drink-oatly-barista", "sku-choco-lindt-85"]
 ]

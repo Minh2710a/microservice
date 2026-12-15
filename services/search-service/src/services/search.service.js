@@ -8,8 +8,13 @@ export const PRODUCT_PROJECTION = {
   _id: 0,
   productId: { $toString: '$_id' },
   sku: 1,
+  spuId: 1,
   name: 1,
+  variant: 1,
   brand: 1,
+  category: 1,
+  sellerName: 1,
+  thumbnailUrl: 1,
   ram: '$attributes.ram',
   price: 1,
 };

@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import { useUserCart } from '@/lib/cartStore';
+import { useCart } from '@/context/CartContext';
 import AmazonLogo from '@/components/AmazonLogo';
 import NotificationBell from '@/components/notifications/NotificationBell';
 
 /** Shared Liquid Glass header + footer for all storefront & account pages. */
 export default function PageShell({ active, breadcrumb, title, children }) {
   const { user, signout } = useAuth();
-  const { totalCount } = useUserCart(user?.id);
+  const { totalCount } = useCart();
 
   return (
     <div className="site">

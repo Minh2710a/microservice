@@ -6,7 +6,7 @@ import cartRoutes from './routes/cart.routes.js';
 import { testRedisConnection } from './config/redis.js';
 
 const app = express();
-const PORT = process.env.PORT || 4004;
+const PORT = process.env.PORT || 4008;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:3000';
 
 if (process.env.TRUST_PROXY || process.env.NODE_ENV === 'production') {

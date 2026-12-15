@@ -1,14 +1,14 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import * as cartApi from '@/lib/cartApi';
 import { useAuth } from '@/context/AuthContext';
 import { getErrorMessage } from '@/lib/format';
 
 const CartContext = createContext(null);
 
-// gio hang luu o cart-service (redis), o day chi giu ban copy de hien thi
-// api nao cung tra ve { items, saved, alerts } nen chi can set lai la xong
+// Gio hang luu o cart-service (Redis + gRPC inventory-service).
+// Moi API tra ve { items, saved, alerts } nen chi can cap nhat state 1 cho.
 export const CartProvider = ({ children }) => {
   const { user, loading: authLoading } = useAuth();
   const [items, setItems] = useState([]);
@@ -17,7 +17,7 @@ export const CartProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // nho user lan truoc de biet luc nao vua dang nhap
+  // Nho user lan truoc de biet luc nao vua dang nhap -> tu dong merge gio guest
   const prevUserId = useRef(null);
 
   const applyCart = (data) => {
@@ -27,7 +27,6 @@ export const CartProvider = ({ children }) => {
     setError('');
   };
 
-  // goi api roi cap nhat state, loi thi hien message
   const run = async (apiCall) => {
     try {
       const data = await apiCall();
@@ -39,8 +38,8 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // cho auth check xong moi load gio (de co token)
-  // vua dang nhap thi gop gio guest vao gio user
+  // Cho auth check xong moi load gio (de co token).
+  // Vua dang nhap thi tu dong gop gio guest (cart:guest:<id>) vao gio user (cart:user:<id>).
   useEffect(() => {
     if (authLoading) return;
 
@@ -55,29 +54,51 @@ export const CartProvider = ({ children }) => {
 
   const refresh = () => run(cartApi.getCart);
 
-  // gui kem name, price de luc dev chua co catalog-service van test duoc
-  // backend production se lay gia tu catalog, khong dung gia nay
-  const addItem = (product) =>
-    run(() =>
+  // Ho tro ca object tu inventory-service (sku_id, spu_id, product_title, unit_price, thumbnail_url)
+  // lan object tu search-service (sku, productId, spuId, name, price, thumbnailUrl)
+  const addItem = (product, qty = 1) => {
+    const sku = product.sku || product.sku_id;
+    const spuId = product.spuId || product.spu_id || product.productId || sku;
+    const productId = product.productId || spuId;
+    const name = product.name || product.product_title;
+    const price = Number(product.price ?? product.unit_price ?? 0);
+    const thumbnailUrl = product.thumbnailUrl || product.thumbnail_url || '';
+
+    return run(() =>
       cartApi.addItem({
-        productId: product.productId,
-        sku: product.sku,
-        qty: 1,
-        name: product.name,
-        price: product.price,
+        productId,
+        spuId,
+        sku,
+        qty,
+        name,
+        price,
+        thumbnailUrl,
       })
     );
+  };
 
   const updateItemQty = (sku, qty) => {
-    if (qty < 1) return;
+    if (qty < 1) return run(() => cartApi.removeItem(sku));
     return run(() => cartApi.updateItemQty(sku, qty));
   };
 
   const removeItem = (sku) => run(() => cartApi.removeItem(sku));
+  const clearCart = () => run(cartApi.clearCart);
   const saveForLater = (sku) => run(() => cartApi.saveForLater(sku));
   const moveToCart = (sku) => run(() => cartApi.moveToCart(sku));
   const removeSavedItem = (sku) => run(() => cartApi.removeSavedItem(sku));
   const acceptPriceChanges = () => run(cartApi.acceptPriceChanges);
+
+  const totalCount = useMemo(
+    () => items.reduce((sum, item) => sum + (Number(item.qty) || 0), 0),
+    [items]
+  );
+
+  const qtyBySku = useMemo(() => {
+    const map = {};
+    for (const item of items) map[item.sku] = item.qty;
+    return map;
+  }, [items]);
 
   return (
     <CartContext.Provider
@@ -87,10 +108,13 @@ export const CartProvider = ({ children }) => {
         alerts,
         loading,
         error,
+        totalCount,
+        qtyBySku,
         refresh,
         addItem,
         updateItemQty,
         removeItem,
+        clearCart,
         saveForLater,
         moveToCart,
         removeSavedItem,

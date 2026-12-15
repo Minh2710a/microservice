@@ -1,6 +1,5 @@
-// them san pham mau vao collection products de test search
-// collection nay la cua catalog-service, nen chi seed khi no dang trong
-// chay: npm run seed
+// Upsert toan bo 44 san pham dong nhat (inventory-service + search-service) vao MongoDB
+// chay: npm --prefix services/search-service run seed
 import { readFileSync } from 'node:fs';
 import { getProductsCollection } from '../config/mongo.js';
 
@@ -8,16 +7,24 @@ const products = JSON.parse(readFileSync(new URL('../data/sample-products.json',
 
 try {
   const col = await getProductsCollection();
-  const count = await col.countDocuments();
+  const now = new Date();
 
-  if (count > 0) {
-    console.log(`products da co ${count} san pham, khong seed nua`);
-  } else {
-    const now = new Date();
-    await col.insertMany(products.map((p) => ({ ...p, is_active: true, createdAt: now })));
-    await col.createIndex({ sku: 1 }, { unique: true });
-    console.log(`Da them ${products.length} san pham mau`);
-  }
+  const ops = products.map((p) => ({
+    updateOne: {
+      filter: { sku: p.sku },
+      update: {
+        $set: { ...p, is_active: true, updatedAt: now },
+        $setOnInsert: { createdAt: now },
+      },
+      upsert: true,
+    },
+  }));
+
+  const res = await col.bulkWrite(ops);
+  await col.createIndex({ sku: 1 }, { unique: true });
+  console.log(
+    `Da dong bo ${products.length} san pham (inserted: ${res.upsertedCount}, updated: ${res.modifiedCount})`
+  );
   process.exit(0);
 } catch (err) {
   console.error('Seed loi:', err.message);

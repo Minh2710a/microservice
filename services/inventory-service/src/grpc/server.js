@@ -44,6 +44,15 @@ export const startGrpcServer = () =>
     const server = new grpc.Server();
 
     server.addService(inventoryProto.InventoryService.service, {
+      CheckStock: handler(async (req) => {
+        const snapshots = await getSkuSnapshots(req.skus || []);
+        return {
+          items: snapshots.map((s) => ({
+            sku: s.sku_id,
+            available: Number(s.available_stock || 0),
+          })),
+        };
+      }),
       ReserveStock: handler((req) =>
         reserveStock({
           orderId: req.order_id,

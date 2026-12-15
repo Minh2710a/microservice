@@ -18,7 +18,6 @@ export function middleware(request) {
 
   const isProtectedRoute =
     pathname.startsWith('/orders') ||
-    pathname.startsWith('/checkout') ||
     pathname.startsWith('/account') ||
     pathname.startsWith('/seller');
 
@@ -36,7 +35,6 @@ export function middleware(request) {
 export const config = {
   matcher: [
     '/orders/:path*',
-    '/checkout/:path*',
     '/account/:path*',
     '/seller/:path*',
   ],

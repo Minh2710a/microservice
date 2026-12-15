@@ -5,6 +5,7 @@ import {
   addItem,
   updateItemQty,
   removeItem,
+  clearCart,
   mergeGuestCart,
   saveForLater,
   moveToCart,
@@ -17,6 +18,7 @@ const router = Router();
 router.use(resolveCartOwner);
 
 router.get('/', getCart); // gio hang + saved + canh bao gia/ton kho
+router.delete('/', clearCart); // xoa sach gio hang (sau khi dat don checkout)
 router.post('/items', addItem); // { productId, sku, qty }
 router.patch('/items/:sku', updateItemQty); // { qty }
 router.delete('/items/:sku', removeItem);

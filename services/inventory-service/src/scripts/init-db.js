@@ -37,6 +37,12 @@ const IMG = {
   sony1: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=640&q=80',
   sony2: 'https://images.unsplash.com/photo-1583394838336-acd977736f90?auto=format&fit=crop&w=640&q=80',
   mouse: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=640&q=80',
+  laptopDell1: 'https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=640&q=80',
+  laptopDell2: 'https://images.unsplash.com/photo-1588872657578-7efd1f1555ed?auto=format&fit=crop&w=640&q=80',
+  laptopAsus: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=640&q=80',
+  laptopLenovo: 'https://images.unsplash.com/photo-1541807084-5c52b6b3adef?auto=format&fit=crop&w=640&q=80',
+  laptopHp: 'https://images.unsplash.com/photo-1525547719571-a2d4ac8945e2?auto=format&fit=crop&w=640&q=80',
+  backpack: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=640&q=80',
 };
 
 const SEED_SKUS = [
@@ -83,6 +89,16 @@ const SEED_SKUS = [
   ['sku-sony-xm5', 'spu-sony-wh1000xm5', SELLER_SONY, 'Sony Center', 'Sony WH-1000XM5', 'Platinum Silver · ANC', IMG.sony1, 8490000, 15, 5, false],
   ['sku-flash-headphone', 'spu-sony-wh-ch520', SELLER_SONY, 'Sony Center', 'Sony WH-CH520 (FLASH SALE -90%)', 'Ocean Blue', IMG.sony2, 299000, 1, 1, true],
   ['sku-logitech-mx3s', 'spu-logitech-mx3s', SELLER_ANKER, 'Anker Official Store', 'Logitech MX Master 3S', 'Graphite · Silent Wireless', IMG.mouse, 2390000, 40, 6, false],
+
+  // ---- Laptops & Accessories (merged from search-service, 8 products) ----
+  ['LAP-DELL-01', 'spu-dell-inspiron-15', SELLER_ANKER, 'Anker Official Store', 'Dell Inspiron 15', '8GB RAM · 15.6" Office Laptop', IMG.laptopDell1, 15990000, 25, 5, false],
+  ['LAP-DELL-02', 'spu-dell-xps-13', SELLER_ANKER, 'Anker Official Store', 'Dell XPS 13', '16GB RAM · Ultrabook Premium', IMG.laptopDell2, 38990000, 12, 3, false],
+  ['LAP-ASUS-01', 'spu-asus-vivobook-15', SELLER_ANKER, 'Anker Official Store', 'Asus Vivobook 15', '16GB RAM · 15.6" Study Laptop', IMG.laptopAsus, 17490000, 30, 5, false],
+  ['LAP-LEN-01', 'spu-lenovo-thinkpad-e14', SELLER_ANKER, 'Anker Official Store', 'Lenovo ThinkPad E14', '8GB RAM · Business Durable', IMG.laptopLenovo, 21490000, 18, 4, false],
+  ['LAP-HP-01', 'spu-hp-pavilion-14', SELLER_ANKER, 'Anker Official Store', 'HP Pavilion 14', '8GB RAM · Student Edition', IMG.laptopHp, 14490000, 35, 6, false],
+  ['LAP-APL-01', 'spu-macbook-air-m3-13', SELLER_APPLE, 'Apple Flagship Store', 'MacBook Air M3', '16GB RAM · Apple M3 Chip', IMG.macbook2, 27990000, 20, 4, false],
+  ['ACC-MOU-01', 'spu-logitech-m331', SELLER_ANKER, 'Anker Official Store', 'Chuot Logitech M331', 'Silent Wireless Mouse', IMG.mouse, 390000, 80, 12, false],
+  ['ACC-BAG-01', 'spu-tomtoc-bag-15', SELLER_ANKER, 'Anker Official Store', 'Balo laptop 15.6 inch', 'Tomtoc Shockproof Backpack', IMG.backpack, 690000, 50, 10, false],
 ];
 
 const initDb = async () => {

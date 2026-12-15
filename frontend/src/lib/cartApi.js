@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getAccessToken } from '@/lib/axios';
 
-const CART_BASE_URL = process.env.NEXT_PUBLIC_CART_API_URL || 'http://localhost:4004';
+const CART_BASE_URL = process.env.NEXT_PUBLIC_CART_API_URL || 'http://localhost:4008';
 
 // withCredentials de gui kem cookie guest
 const cartClient = axios.create({
@@ -35,6 +35,11 @@ export const updateItemQty = async (sku, qty) => {
 
 export const removeItem = async (sku) => {
   const res = await cartClient.delete(`/api/cart/items/${sku}`);
+  return res.data;
+};
+
+export const clearCart = async () => {
+  const res = await cartClient.delete('/api/cart');
   return res.data;
 };
 

@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { useUserCart } from '@/lib/cartStore';
+import { useCart } from '@/context/CartContext';
 import { inventoryApi, notificationApi } from '@/lib/servicesApi';
 import { formatVnd, getErrorMessage } from '@/lib/format';
 import PageShell from '@/components/orders/PageShell';
@@ -16,7 +16,7 @@ import styles from '@/components/reviews/reviews.module.css';
 function ProductDetail() {
   const { spuId } = useParams();
   const { user } = useAuth();
-  const { cart, addItem } = useUserCart(user?.id);
+  const { qtyBySku, addItem } = useCart();
   const [variants, setVariants] = useState(null);
   const [watchedSkus, setWatchedSkus] = useState(new Set());
   const [busySku, setBusySku] = useState('');
@@ -111,15 +111,15 @@ function ProductDetail() {
                     <strong>{formatVnd(v.unit_price)}</strong>
                     {' · '}
                     {soldOut ? <strong style={{ color: '#a12622' }}>Sold out</strong> : `${v.available_stock} in stock`}
-                    {!soldOut && user && (
+                    {!soldOut && (
                       <button
                         type="button"
                         className={`${orderStyles.btn} ${orderStyles.btnPrimary}`}
                         style={{ padding: '6px 14px', fontSize: 12 }}
-                        disabled={(cart[v.sku_id] || 0) >= Math.min(10, v.available_stock)}
-                        onClick={() => addItem(v.sku_id, 1, v.available_stock)}
+                        disabled={(qtyBySku[v.sku_id] || 0) >= Math.min(10, v.available_stock)}
+                        onClick={() => addItem(v, 1)}
                       >
-                        {cart[v.sku_id] ? `+ Add (${cart[v.sku_id]} in cart)` : 'Add to cart'}
+                        {qtyBySku[v.sku_id] ? `+ Add (${qtyBySku[v.sku_id]} in cart)` : 'Add to cart'}
                       </button>
                     )}
                     {soldOut && user && (

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { useUserCart } from '@/lib/cartStore';
+import { useCart } from '@/context/CartContext';
 import AmazonLogo from '@/components/AmazonLogo';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import SessionsPanel from '@/components/account/SessionsPanel';
@@ -18,7 +18,7 @@ import styles from '@/components/account/account.module.css';
 export default function AccountSettingsPage() {
   const router = useRouter();
   const { user, loading, signout } = useAuth();
-  const { totalCount } = useUserCart(user?.id);
+  const { totalCount } = useCart();
 
   useEffect(() => {
     if (!loading && !user) {
