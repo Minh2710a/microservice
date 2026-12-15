@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import api from '@/lib/axios';
 import { inventoryApi, orderApi } from '@/lib/servicesApi';
 import { useAuth } from '@/context/AuthContext';
+import { useCart } from '@/context/CartContext';
 import { useUserCart } from '@/lib/cartStore';
 import { formatVnd, getErrorMessage } from '@/lib/format';
 import PageShell from '@/components/orders/PageShell';
@@ -32,6 +33,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { cart, addItem, clear } = useUserCart(user?.id);
+  const { items: cartServiceItems, removeItem: removeCartServiceItem } = useCart();
 
   const [config, setConfig] = useState(null);
   const [skus, setSkus] = useState([]);
@@ -201,6 +203,9 @@ export default function CheckoutPage() {
       if (response.status === 201 || response.status === 200) {
         keyRef.current = { signature: '', key: '' };
         clear();
+        const orderedSkus = new Set(items.map((it) => it.sku_id));
+        const toRemove = cartServiceItems.filter((it) => orderedSkus.has(it.sku));
+        await Promise.allSettled(toRemove.map((it) => removeCartServiceItem(it.sku)));
         return router.push(`/orders/${response.data.order.id}`);
       }
 

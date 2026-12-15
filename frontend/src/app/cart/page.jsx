@@ -1,17 +1,22 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import ShopHeader from '@/components/ShopHeader';
 import PriceChangeAlert from '@/components/cart/PriceChangeAlert';
 import CartItem from '@/components/cart/CartItem';
 import SavedForLater from '@/components/cart/SavedForLater';
 import FrequentlyBoughtTogether from '@/components/search/FrequentlyBoughtTogether';
+import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
+import { readCart, writeCart } from '@/lib/cartStore';
 import { formatPrice } from '@/lib/format';
 import styles from '@/components/shop.module.css';
 
 // guest cung vao duoc trang nay, nen khong them /cart vao middleware.js
 export default function CartPage() {
+  const router = useRouter();
+  const { user } = useAuth();
   const { items, saved, alerts, loading, error } = useCart();
 
   // tong tien tinh theo gia hien tai
@@ -22,9 +27,24 @@ export default function CartPage() {
     count += item.qty;
   }
 
+  const handleCheckout = () => {
+    if (!user?.id) {
+      router.push('/signin?redirect=/cart');
+      return;
+    }
+    const nextCart = { ...readCart(user.id) };
+    for (const item of items) {
+      if (item.sku && item.qty > 0) {
+        nextCart[item.sku] = Math.min(10, Math.max(1, Number(item.qty) || 1));
+      }
+    }
+    writeCart(user.id, nextCart);
+    router.push('/checkout');
+  };
+
   return (
     <div className="site">
-      <ShopHeader />
+      <ShopHeader active="cart" />
       <main className="dashboard">
         <h1 className="page-title">Shopping Cart</h1>
 
@@ -45,12 +65,14 @@ export default function CartPage() {
             <CartItem key={item.sku} item={item} />
           ))}
           {items.length > 0 && (
-            <p className={styles.row}>
-              <span />
+            <div className={styles.row} style={{ flexWrap: 'wrap' }}>
               <b>
                 Subtotal ({count} items): {formatPrice(subtotal)}
               </b>
-            </p>
+              <button type="button" className="button primary" onClick={handleCheckout}>
+                Proceed to Checkout →
+              </button>
+            </div>
           )}
         </div>
 

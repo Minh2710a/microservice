@@ -124,7 +124,7 @@ function SearchContent() {
 export default function SearchPage() {
   return (
     <div className="site">
-      <ShopHeader />
+      <ShopHeader active="search" />
       <Suspense fallback={<main className="dashboard">Loading...</main>}>
         <SearchContent />
       </Suspense>
