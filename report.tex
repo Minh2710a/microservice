@@ -23,6 +23,7 @@
 \usepackage[table]{xcolor}
 \usepackage{tcolorbox}
 \tcbuselibrary{breakable, skins}
+\usepackage{comment}
 
 % --- Code Listings (ASCII-safe for pdfLaTeX) ---
 \usepackage{listings}
@@ -120,13 +121,16 @@
   {\large\bfseries\color{amzNavy} BÁO CÁO KỸ THUẬT CHI TIẾT HỆ THỐNG}\\[0.35cm]
   {\LARGE\bfseries\color{amzDark} AMAZON CLONE MICROSERVICES}\\[0.45cm]
   {\normalsize\color{amzBlue} Kiến trúc, Cơ sở dữ liệu, API, Frontend \& Cơ chế vận hành}\\[0.15cm]
-  {\normalsize\color{amzBlue} Các feature 1, 5, 6, 7, 8 và 9}\\[1.2cm]
+  {\normalsize\color{amzBlue} Toàn bộ 9 phân hệ (Feature 1 đến Feature 9)}\\[1.0cm]
 
   \begin{tcolorbox}[colback=amzLightBg, colframe=amzBorder, arc=4pt, width=0.95\linewidth]
     \small
     \textbf{Phạm vi báo cáo:}
-    \begin{itemize}[leftmargin=1.2em, itemsep=3pt]
+    \begin{itemize}[leftmargin=1.2em, itemsep=2pt]
       \item \textbf{Feature 1:} Auth, User \& Bảo mật (\tcode{auth-service})
+      \item \textbf{Feature 2:} Sản phẩm \& Danh mục Đa biến thể, Buy Box \& R2 (\tcode{catalog-service})
+      \item \textbf{Feature 3:} Tìm kiếm Mờ (Atlas Search), Facets, Autocomplete \& Gợi ý FBT (\tcode{search-service})
+      \item \textbf{Feature 4:} Giỏ hàng Thông minh Redis, Guest Merge, Price Drift \& Save for Later (\tcode{cart-service})
       \item \textbf{Feature 5:} Đặt hàng, Tồn kho \& Thanh toán (\tcode{inventory-service} \& \tcode{order-service})
       \item \textbf{Feature 6:} Đánh giá, Hỏi đáp (Q\&A) \& Seller Central (\tcode{review-service}, \tcode{order-service}, \tcode{inventory-service})
       \item \textbf{Feature 7:} Hệ thống Mã giảm giá, Voucher \& Flash Coupon (mở rộng \tcode{order-service})
@@ -165,7 +169,7 @@
 % ============================================================================
 \section{Tổng quan Kiến trúc Hệ thống}
 
-Hệ thống Amazon Clone được xây dựng theo kiến trúc \textbf{Microservices} chạy native trên Node.js (không phụ thuộc Docker), gồm 1 ứng dụng Frontend (Next.js App Router) và 5 dịch vụ Backend độc lập theo mô hình \textit{Database-per-Service}.
+Hệ thống Amazon Clone được xây dựng theo kiến trúc \textbf{Microservices} chạy native trên Node.js (hỗ trợ triển khai phân tán trên Vercel + Railway qua \tcode{scripts/gateway.mjs} và Next.js API rewrites), gồm 1 ứng dụng Frontend (Next.js App Router) và 8 dịch vụ Backend độc lập theo mô hình \textit{Database-per-Service}.
 
 {\footnotesize
 \begin{longtable}{|L{3.0cm}|C{1.2cm}|C{1.2cm}|L{3.2cm}|L{6.8cm}|}
@@ -185,19 +189,26 @@ Hệ thống Amazon Clone được xây dựng theo kiến trúc \textbf{Microse
   \endfoot
   \hline
   \endlastfoot
-  \tcode{frontend} & \tcode{3000} & --- & RAM + Cookies & Giao diện Customer, Seller Central, Admin Panel, SSE Notification Bell \\
+  \tcode{frontend} & \tcode{3000} & --- & RAM + Cookies & Giao diện Storefront tích hợp Search, Catalog/Buy Box, Cart \& Checkout, Orders, Seller Central, SSE Bell \\
   \hline
   \tcode{auth-service} & \tcode{4001} & --- & NeonDB + Redis & Xác thực JWT, Rotation, Multi-device Session, Rate Limit, Sổ địa chỉ, RBAC \\
   \hline
-  \tcode{inventory-service} & \tcode{4004} & \tcode{50054} & NeonDB + Redis + MQ & Tồn kho SKU, Flash Sale Lua, Reservation 15p, ReturnStock, Low/Back-in-Stock \\
+  \tcode{catalog-service} & \tcode{4002} & --- & MongoDB + Redis + R2 & SPUs/SKUs Attribute Pattern, Cây danh mục Materialized Paths, Buy Box, R2 Presigned Upload, Cache Stampede Mutex \\
+  \hline
+  \tcode{search-service} & \tcode{4003} & --- & MongoDB Atlas + Redis & Full-Text \& Fuzzy Search, Dynamic Facets, Autocomplete 200ms, Trending 24h (ZSET), Frequently Bought Together \\
+  \hline
+  \tcode{cart-service} & \tcode{4004} & --- & Upstash Redis + gRPC & Giỏ hàng Guest/User, Guest-to-User Merge, Price Drift \& Stock Check qua gRPC, Save for Later \\
   \hline
   \tcode{order-service} & \tcode{4005} & \tcode{50055} & NeonDB + Redis + MQ & Idempotency, Saga, Order Splitting, Payment, State Machine, Voucher, Returns/A-to-Z \\
   \hline
   \tcode{review-service} & \tcode{4006} & --- & MongoDB + Redis + R2 & Review Verified Purchase, Điểm trọng số, Helpful/HLL, Q\&A, Upload ảnh R2 \\
   \hline
   \tcode{notification-service} & \tcode{4007} & --- & NeonDB + MQ & SSE Hub thời gian thực, Hộp thư thông báo, Deduplication, Back-in-Stock Watchlist \\
+  \hline
+  \tcode{inventory-service} & \tcode{4008*} & \tcode{50054} & NeonDB + Redis + MQ & Tồn kho 44 SKU, Flash Sale Lua, Reservation 15p, CheckStock/ReturnStock, Delete SKU, Low/Back-in-Stock \\
 \end{longtable}
 }
+{\footnotesize\textit{*Lưu ý: Cổng mặc định theo cấu hình triển khai Gateway (\tcode{scripts/gateway.mjs}) là \tcode{cart-service: 4004} và \tcode{inventory-service: 4008}; ở môi trường local có thể cấu hình linh hoạt qua biến \tcode{PORT} trong \tcode{.env}.}}
 
 \begin{figure}[htbp]
   \centering
@@ -209,35 +220,37 @@ Hệ thống Amazon Clone được xây dựng theo kiến trúc \textbf{Microse
     arr/.style={-{Stealth[length=2.2mm]}, thick, color=amzDark},
     darr/.style={-{Stealth[length=2.2mm]}, dashed, color=amzBlue}
   ]
-    \node[box, fill=amzBlue!12, minimum width=14.6cm] (fe) {\textbf{Next.js 16 Frontend (:3000)} --- \code{/signin}, \code{/account}, \code{/checkout}, \code{/orders}, \code{/products/[spuId]}, \code{/seller}, SSE Bell};
+    \node[box, fill=amzBlue!12, minimum width=15.4cm] (fe) {\textbf{Next.js 16 Frontend (:3000)} --- \code{/} (Home+Search), \code{/products}, \code{/catalog/[id]}, \code{/checkout} (Cart+Checkout), \code{/orders}, \code{/seller}, \code{/account}, SSE Bell};
 
-    \node[box, below=0.95cm of fe, xshift=-5.6cm] (auth) {\textbf{auth-service}\\ \scriptsize REST :4001};
-    \node[box, right=0.55cm of auth] (inv) {\textbf{inventory-service}\\ \scriptsize REST :4004 | gRPC :50054};
-    \node[box, right=0.55cm of inv] (ord) {\textbf{order-service}\\ \scriptsize REST :4005 | gRPC :50055};
-    \node[box, right=0.55cm of ord] (rev) {\textbf{review-service}\\ \scriptsize REST :4006};
-    \node[box, below=0.9cm of rev] (notif) {\textbf{notification-service}\\ \scriptsize REST/SSE :4007};
+    \node[box, below=0.85cm of fe, xshift=-5.8cm] (auth) {\textbf{auth-service}\\ \scriptsize REST :4001};
+    \node[box, right=0.45cm of auth] (cat) {\textbf{catalog-service}\\ \scriptsize REST :4002};
+    \node[box, right=0.45cm of cat] (srch) {\textbf{search-service}\\ \scriptsize REST :4003};
+    \node[box, right=0.45cm of srch] (cart) {\textbf{cart-service}\\ \scriptsize REST :4004};
 
-    \node[db, below=1.0cm of auth, xshift=0.9cm] (neon) {\textbf{NeonDB}\\PostgreSQL};
-    \node[db, right=0.85cm of neon] (redis) {\textbf{Upstash Redis}\\Lua / ZSET / SET};
-    \node[db, right=0.85cm of redis] (mq) {\textbf{RabbitMQ}\\DLX \& Events};
-    \node[db, below=0.9cm of notif] (mongo) {\textbf{MongoDB Atlas}\\+ Cloudflare R2};
+    \node[box, below=0.85cm of auth] (inv) {\textbf{inventory-service}\\ \scriptsize REST :4008 | gRPC :50054};
+    \node[box, right=0.45cm of inv] (ord) {\textbf{order-service}\\ \scriptsize REST :4005 | gRPC :50055};
+    \node[box, right=0.45cm of ord] (rev) {\textbf{review-service}\\ \scriptsize REST :4006};
+    \node[box, right=0.45cm of rev] (notif) {\textbf{notification-service}\\ \scriptsize REST/SSE :4007};
+
+    \node[db, below=0.95cm of inv, xshift=0.4cm] (neon) {\textbf{NeonDB}\\PostgreSQL};
+    \node[db, right=0.75cm of neon] (redis) {\textbf{Upstash Redis}\\Lua / ZSET / HASH};
+    \node[db, right=0.75cm of redis] (mongo) {\textbf{MongoDB Atlas}\\+ Atlas Search + R2};
+    \node[db, right=0.75cm of mongo] (mq) {\textbf{RabbitMQ}\\DLX \& Events};
 
     \draw[arr] (fe.south -| auth.north) -- (auth.north);
-    \draw[arr] (fe.south -| inv.north) -- (inv.north);
-    \draw[arr] (fe.south -| ord.north) -- (ord.north);
-    \draw[arr] (fe.south -| rev.north) -- (rev.north);
+    \draw[arr] (fe.south -| cat.north) -- (cat.north);
+    \draw[arr] (fe.south -| srch.north) -- (srch.north);
+    \draw[arr] (fe.south -| cart.north) -- (cart.north);
     \draw[darr] (notif.east) -- ++(0.45,0) |- node[pos=0.25, right, font=\tiny] {SSE} (fe.east);
 
     \draw[arr] (ord.west) -- node[above, font=\tiny] {gRPC} (inv.east);
     \draw[arr] (rev.west) -- node[above, font=\tiny] {gRPC} (ord.east);
+    \draw[darr] (cart.south) -- ++(0,-0.25) -| node[pos=0.18, above, font=\tiny] {gRPC} (inv.north east);
 
-    \draw[arr] (auth.south) -- (neon.north);
-    \draw[arr] (inv.south) -- (neon.north east);
-    \draw[arr] (inv.south) -- (redis.north west);
+    \draw[arr] (inv.south) -- (neon.north);
     \draw[arr] (ord.south) -- (redis.north);
-    \draw[arr] (ord.south) -- (mq.north);
     \draw[arr] (rev.south) -- (mongo.north);
-    \draw[darr] (mq.east) -- (notif.west);
+    \draw[darr] (mq.north) -- (notif.south);
   \end{tikzpicture}%
   }
   \caption{Sơ đồ kiến trúc tổng thể Microservices của hệ thống Amazon Clone}
@@ -492,7 +505,7 @@ Script khởi tạo tại \tcode{services/auth-service/src/scripts/init-db.js} (
       \item Khi gặp \tcode{409 REFRESH_IN_PROGRESS}, tự đợi \tcode{500ms} rồi retry 1 lần; chỉ phát \tcode{auth:session_expired} khi gặp \tcode{401}/\tcode{404}.
     \end{itemize}
   \item \textbf{Global Auth State (\tcode{src/context/AuthContext.jsx}):} Quản lý \tcode{{ user, accessToken, loading, isAuthenticated }}; khi F5 trang chỉ gọi \tcode{refreshSession()} nếu có cookie \tcode{auth_session=1}.
-  \item \textbf{Route Protection (\tcode{src/middleware.js}):} Chặn truy cập chưa đăng nhập vào \tcode{/orders/*}, \tcode{/checkout/*}, \tcode{/account/*}, \tcode{/seller/*} và chuyển hướng về \tcode{/signin?redirect=...}.
+  \item \textbf{Route Protection (\tcode{src/middleware.js}):} Chặn truy cập chưa đăng nhập vào \tcode{/orders/*}, \tcode{/account/*}, \tcode{/seller/*} và chuyển hướng về \tcode{/signin?redirect=...}; giữ mở \tcode{/} và \tcode{/checkout} để hỗ trợ duyệt hàng và luồng \textit{Guest-to-User Cart Merging} (Feature 4).
   \item \textbf{Trang \tcode{/signin} \& \tcode{/signup}:} Kiểm tra input phía client, lọc allowlist đường dẫn \tcode{redirect} chống Open Redirect; đăng ký xong tự động gọi \tcode{signin()}.
   \item \textbf{Trang \tcode{/account}:} Gom 4 bảng điều khiển: \tcode{SessionsPanel.jsx} (huy hiệu \textit{This device}, đăng xuất từng máy/máy khác), \tcode{AddressesPanel.jsx} (CRUD địa chỉ, hiển thị \tcode{fieldErrors}), \tcode{SellerPanel.jsx} (nộp đơn Seller, tự gọi \tcode{checkAuth()} khi được duyệt) và \tcode{AdminSellerReview.jsx}.
 \end{enumerate}
@@ -501,12 +514,15 @@ Script khởi tạo tại \tcode{services/auth-service/src/scripts/init-db.js} (
 
 \subsubsection{Sub-feature 1.1: Refresh Token Rotation \& Reuse Detection}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item Client gửi \tcode{POST /api/auth/refresh} kèm cookie \tcode{refreshToken} chứa \tcode{{ userId, sid, jti }}.
-  \item Backend xác thực chữ ký JWT Refresh Token, sinh \tcode{newJti} mới và gọi Lua Script \tcode{rotateSession} trên Upstash Redis.
-  \item \textbf{Nhánh \code{NO\_SESSION}:} Key không tồn tại $\rightarrow$ xóa cookies và trả \tcode{401 Unauthorized}.
-  \item \textbf{Nhánh \tcode{OK}:} \tcode{jti} khớp hiện tại $\rightarrow$ đẩy \tcode{jti} cũ sang \tcode{prev_jti}, ghi \tcode{newJti}, gia hạn TTL 7 ngày, đọc user mới nhất từ NeonDB và trả cặp token mới.
-  \item \textbf{Nhánh \tcode{RACE}:} Khớp \tcode{prev_jti} trong cửa sổ \tcode{graceMs = 10.000ms} (2 tab refresh song song) $\rightarrow$ trả \tcode{409 REFRESH_IN_PROGRESS} và \textit{giữ nguyên cookie} để tab 2 retry sau \tcode{500ms}.
-  \item \textbf{Nhánh \tcode{REUSE}:} Token cũ ngoài cửa sổ 10s $\rightarrow$ phát hiện đánh cắp $\rightarrow$ gọi \tcode{revokeAllSessions(userId)} xóa sạch mọi thiết bị trên Redis, xóa cookies và trả \tcode{401 TOKEN_REUSE_DETECTED}.
+  \item \textbf{Tiếp nhận cookie từ Client:} \textit{Tech stack:} \tcode{Axios}, \tcode{Express}, \tcode{cookie-parser}. Client gửi \tcode{POST /api/auth/refresh} với thuộc tính \tcode{withCredentials: true} của \tcode{Axios} để trình duyệt tự đính kèm cookie \tcode{httpOnly} chứa Refresh Token; phía server, \tcode{cookie-parser} điền sẵn \tcode{req.cookies.refreshToken} giúp controller đọc token an toàn mà không cần truyền qua body/header JS.
+  \item \textbf{Xác thực chữ ký \& Sinh định danh vòng mới:} \textit{Tech stack:} \tcode{jsonwebtoken}, \tcode{node:crypto}. Backend gọi \tcode{jwt.verify(token, JWT_REFRESH_SECRET)} để kiểm tra chữ ký HMAC và hạn sử dụng nhằm bóc tách payload \tcode{{ userId, sid, jti }}; sau đó gọi \tcode{crypto.randomUUID()} để sinh \tcode{newJti} duy nhất (UUID v4) làm mã chống phát lại cho vòng xoay tiếp theo.
+  \item \textbf{Xoay vòng nguyên tử trên RAM:} \textit{Tech stack:} \tcode{ioredis} (Upstash Redis Lua). Backend gọi \tcode{redis.eval(ROTATE_SCRIPT, 1, sessionKey, jti, newJti, now, graceMs, ttl, ip, ua)} để thực thi nguyên tử trong 1 vòng đơn luồng Redis các lệnh \tcode{redis.call('EXISTS', KEYS[1])}, \tcode{redis.call('HGET', KEYS[1], 'jti')}, \tcode{redis.call('HSET', ...)} và \tcode{redis.call('EXPIRE', ...)}, triệt tiêu race condition giữa các request song song:
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item \textit{Nhánh \tcode{NO_SESSION}:} \tcode{EXISTS == 0} $\rightarrow$ gọi \tcode{res.clearCookie('refreshToken', opts)} và \tcode{res.clearCookie('auth_session', opts)} của \tcode{Express} để xóa cookie hết hiệu lực, trả \tcode{401}.
+      \item \textit{Nhánh \tcode{OK}:} \tcode{jti} khớp $\rightarrow$ đẩy \tcode{jti} cũ sang \tcode{prev_jti}, ghi \tcode{newJti} và gia hạn TTL 7 ngày; sau đó dùng \tcode{pg} gọi \tcode{pool.query('SELECT id, full_name, email, role FROM users WHERE id = $1', [userId])} để lấy vai trò mới nhất từ NeonDB, gọi \tcode{jwt.sign(...)} ký cặp Access/Refresh Token mới và gọi \tcode{res.cookie(...)} gắn cookie mới.
+      \item \textit{Nhánh \tcode{RACE}:} Khớp \tcode{prev_jti} trong cửa sổ \tcode{graceMs = 10000ms} (2 tab refresh đồng thời) $\rightarrow$ trả \tcode{409 REFRESH_IN_PROGRESS} và \textit{không} gọi \tcode{res.clearCookie()} để tab thứ 2 ở Frontend (\tcode{axios.js}) đợi \tcode{setTimeout(..., 500)} rồi retry nhận token mới.
+      \item \textit{Nhánh \tcode{REUSE}:} \tcode{jti} cũ ngoài cửa sổ 10s $\rightarrow$ phát hiện đánh cắp token $\rightarrow$ gọi \tcode{revokeAllSessions(userId)} chạy \tcode{redis.smembers(setKey)} kết hợp \tcode{redis.multi().del(...keys).exec()} để xóa toàn bộ phiên mọi thiết bị, gọi \tcode{res.clearCookie()} và trả \tcode{401 TOKEN_REUSE_DETECTED}.
+    \end{itemize}
 \end{enumerate}
 
 \begin{lstlisting}[language=Lua, caption={Lua Script rotateSession (services/auth-service/src/config/redis.js)}]
@@ -531,34 +547,456 @@ return 'REUSE'
 
 \subsubsection{Sub-feature 1.2: Quản lý Phiên đăng nhập Đa thiết bị}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Đăng nhập (\tcode{createSession}):} Chạy \tcode{redis.multi()} ghi đồng thời Hash \tcode{auth:session:<uid>:<sid>} và thêm \tcode{sid} vào Set \tcode{auth:sessions:<uid>} (TTL 7 ngày).
-  \item \textbf{Cập nhật hoạt động:} Khi gọi \tcode{GET /api/auth/sessions}, chạy Lua \tcode{touchSession} kiểm tra \tcode{EXISTS == 1} trước khi cập nhật \tcode{last_active} (tránh làm sống lại phiên đã hết hạn).
-  \item \textbf{Liệt kê \& Dọn rác:} Gọi \tcode{SMEMBERS} + \tcode{pipeline().hgetall()} trong 1 vòng mạng; tự động \tcode{SREM} các \tcode{sid} hết hạn (\textit{Lazy Cleanup}); bóc tách tên trình duyệt/OS bằng \tcode{utils/userAgent.js}.
-  \item \textbf{Thu hồi phiên:} \tcode{DELETE /sessions/:sid} xóa 1 thiết bị (chặn tự xóa \tcode{currentSid}); \tcode{POST /sessions/logout-others} xóa toàn bộ \tcode{sid !== keepSid} trong 1 \tcode{MULTI}.
+  \item \textbf{Tạo phiên nguyên tử khi đăng nhập (\tcode{createSession}):} \textit{Tech stack:} \tcode{node:crypto}, \tcode{ioredis}. Sinh \tcode{sid} và \tcode{jti} bằng \tcode{crypto.randomUUID()}, sau đó dùng \tcode{redis.multi().hset(sessionKey, metadata).expire(sessionKey, 604800).sadd(setKey, sid).expire(setKey, 604800).exec()} để đảm bảo Hash thiết bị và phần tử trong Set danh sách phiên luôn được ghi đồng thời, tránh trạng thái nửa vời.
+  \item \textbf{Cập nhật thời điểm hoạt động an toàn (\tcode{touchSession}):} \textit{Tech stack:} \tcode{ioredis} (Lua). Khi client gọi \tcode{GET /api/auth/sessions}, backend gọi \tcode{redis.eval(TOUCH_SCRIPT, 1, sessionKey, now, ip, ua)} kiểm tra \tcode{redis.call('EXISTS', KEYS[1]) == 1} trước khi gọi \tcode{redis.call('HSET', ...)} để cập nhật \tcode{last_active}, ngăn trường hợp \tcode{HSET} vô tình tái sinh một khóa phiên vừa bị thu hồi.
+  \item \textbf{Liệt kê \& Dọn rác thụ động (Lazy Cleanup):} \textit{Tech stack:} \tcode{ioredis}, \tcode{Express}. Gọi \tcode{redis.smembers(setKey)} lấy toàn bộ \tcode{sid}, sau đó gom truy vấn bằng \tcode{redis.pipeline()} gọi \tcode{pipe.hgetall(sessionKey)} và \tcode{pipe.exec()} để giảm xuống chỉ 1 vòng mạng (round-trip); với các \tcode{sid} trả về object rỗng (đã hết TTL), gọi \tcode{redis.srem(setKey, ...staleSids)} để tự dọn rác khỏi Set.
+  \item \textbf{Thu hồi 1 thiết bị hoặc toàn bộ thiết bị khác:} \textit{Tech stack:} \tcode{ioredis}. Endpoint \tcode{DELETE /sessions/:sid} chặn xóa chính \tcode{req.user.sid}, rồi gọi \tcode{redis.multi().del(sessionKey).srem(setKey, sid).exec()}; endpoint \tcode{POST /sessions/logout-others} lọc danh sách \tcode{sid !== currentSid} và gom toàn bộ lệnh \tcode{del}/\tcode{srem} vào một \tcode{redis.multi().exec()} duy nhất.
 \end{enumerate}
 
 \subsubsection{Sub-feature 1.3: Rate Limiting bằng thuật toán Sliding Window Log}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Loại bỏ mốc cũ:} Lua \tcode{slidingWindowLimit} gọi \tcode{ZREMRANGEBYSCORE 0 (now - window)} để xóa các lượt gọi ngoài cửa sổ trượt (triệt tiêu lỗ hổng \textit{Boundary Burst}).
-  \item \textbf{Kiểm tra ngưỡng:} Đếm \tcode{ZCARD}; nếu \tcode{count >= limit}, \textbf{không thêm} request bị chặn vào \tcode{ZSET}, đọc mốc cũ nhất bằng \tcode{ZRANGE 0 0 WITHSCORES} để tính chính xác \tcode{Retry-After} và trả \tcode{429}.
-  \item \textbf{Ghi nhận hợp lệ:} Nếu chưa chạm ngưỡng, thực hiện \tcode{ZADD} với member duy nhất \tcode{<now>-<uuid>} và \tcode{PEXPIRE window}.
-  \item \textbf{Bảo vệ kép trên \tcode{/signin}:} Kết hợp \tcode{signinIpLimiter} (5/60s theo IP) và \tcode{signinAccountLimiter} (5/60s theo \tcode{sha256(email).slice(0, 32)}) để chống botnet nhiều IP tấn công 1 tài khoản.
+  \item \textbf{Định danh kép chống tấn công phân tán:} \textit{Tech stack:} \tcode{Express}, \tcode{node:crypto}. Middleware đọc IP thật qua thuộc tính \tcode{req.ip} (nhờ \tcode{app.set('trust proxy', ...)}) cho \tcode{signinIpLimiter}; đồng thời gọi \tcode{crypto.createHash('sha256').update(email.toLowerCase()).digest('hex').slice(0, 32)} tạo khóa ẩn danh cho \tcode{signinAccountLimiter} nhằm chống botnet nhiều IP tấn công dò mật khẩu 1 tài khoản.
+  \item \textbf{Loại bỏ mốc cũ ngoài cửa sổ trượt:} \textit{Tech stack:} \tcode{ioredis} (Lua). Gọi \tcode{redis.eval(SLIDING_WINDOW_SCRIPT, 1, key, now, windowMs, limit, member)} thực thi \tcode{redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, now - windowMs)} để xóa mọi lượt gọi cũ hơn cửa sổ thời gian (triệt tiêu lỗ hổng \textit{Boundary Burst} của Fixed Window).
+  \item \textbf{Kiểm tra ngưỡng \& Tính \tcode{Retry-After}:} \textit{Tech stack:} \tcode{ioredis}, \tcode{Express}. Lua gọi \tcode{redis.call('ZCARD', KEYS[1])} đếm số request còn hiệu lực; nếu \tcode{count >= limit}, tuyệt đối \textit{không} thêm request hiện tại vào ZSET mà gọi \tcode{redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')} lấy dấu thời gian cũ nhất để tính giây chờ chính xác, rồi Express gọi \tcode{res.setHeader('Retry-After', sec)} và \tcode{res.status(429).json(...)}.
+  \item \textbf{Ghi nhận lượt hợp lệ \& Chế độ Fail-Open:} \textit{Tech stack:} \tcode{ioredis}, \tcode{Express}. Khi chưa chạm ngưỡng, Lua gọi \tcode{redis.call('ZADD', KEYS[1], now, member)} (member duy nhất \tcode{<now>-<uuid>} tránh ghi đè khi 2 request cùng mili-giây) và \tcode{redis.call('PEXPIRE', KEYS[1], windowMs)}; Express gắn \tcode{res.setHeader('X-RateLimit-Limit' / 'X-RateLimit-Remaining')} và bọc \tcode{try/catch} gọi \tcode{next()} nếu Redis gián đoạn (\textit{Fail-Open}).
 \end{enumerate}
 
 \subsubsection{Sub-feature 1.4: Sổ địa chỉ nhận hàng (Multi-Address Book)}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Khóa bi quan khi thêm mới:} Mở \tcode{withTransaction} và khóa dòng user bằng \tcode{SELECT id FROM users WHERE id = $1 FOR UPDATE} để chặn race condition vượt giới hạn \tcode{MAX_ADDRESSES_PER_USER = 10}.
-  \item \textbf{Tự động chọn mặc định:} Địa chỉ đầu tiên của user luôn tự nhận \tcode{is_default = TRUE}; nếu thêm địa chỉ mặc định mới sẽ hạ cờ mặc định cũ trước khi \tcode{INSERT}.
-  \item \textbf{Bảo toàn mặc định khi sửa:} Lệnh cập nhật dùng \tcode{is_default = (is_default OR $12)} để không bao giờ xóa mất địa chỉ mặc định duy nhất.
-  \item \textbf{Tự động đôn khi xóa:} Chạy \tcode{DELETE ... RETURNING is_default}; nếu vừa xóa địa chỉ mặc định, tự động chọn địa chỉ mới nhất còn lại (\tcode{ORDER BY created_at DESC LIMIT 1}) đôn lên làm mặc định.
+  \item \textbf{Khóa bi quan cấp dòng chống vượt trần 10 địa chỉ:} \textit{Tech stack:} \tcode{pg} (NeonDB PostgreSQL). Khi gọi \tcode{POST /api/auth/addresses}, backend mượn kết nối qua \tcode{pool.connect()}, chạy \tcode{client.query('BEGIN')} và khóa dòng chủ sở hữu bằng \tcode{client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId])} để tuần tự hóa các request tạo đồng thời, sau đó đếm \tcode{COUNT(*)} chặn vượt \tcode{MAX_ADDRESSES_PER_USER = 10}.
+  \item \textbf{Bảo toàn duy nhất 1 địa chỉ mặc định:} \textit{Tech stack:} \tcode{pg}. Nếu là địa chỉ đầu tiên (\tcode{count === 0}) hoặc client gửi \tcode{is_default = true}, chạy \tcode{UPDATE addresses SET is_default = FALSE WHERE user_id = $1 AND is_default = TRUE} trước khi \tcode{INSERT} để thỏa mãn \textit{Partial Unique Index} \tcode{uq_addresses_one_default} mà không gây lỗi ràng buộc duy nhất.
+  \item \textbf{Bảo toàn mặc định khi cập nhật \& Tự động đôn khi xóa:} \textit{Tech stack:} \tcode{pg}. Khi sửa, câu lệnh \tcode{UPDATE} dùng biểu thức \tcode{is_default = (is_default OR $12)} để không xóa mất cờ mặc định duy nhất; khi xóa, chạy \tcode{DELETE FROM addresses WHERE id = $1 AND user_id = $2 RETURNING is_default} --- nếu dòng vừa xóa là mặc định, tự động chạy \tcode{UPDATE addresses SET is_default = TRUE WHERE id = (SELECT id FROM addresses WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1)} trong cùng transaction trước khi \tcode{COMMIT}.
 \end{enumerate}
 
 \subsubsection{Sub-feature 1.5: Phân quyền RBAC \& Luồng nâng cấp Customer $\rightarrow$ Seller}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Nộp hồ sơ:} Customer gọi \tcode{POST /api/auth/seller/apply}; backend kiểm tra tươi \tcode{users.role == 'customer'} và chèn bản ghi \tcode{pending} (index \tcode{uq_seller_applications_one_pending} chặn nộp trùng).
-  \item \textbf{Xét duyệt chống xung đột:} Admin gọi \tcode{approve} hoặc \tcode{reject}; backend khóa dòng \tcode{SELECT ... FROM seller_applications WHERE id = $1 FOR UPDATE} (Admin thứ 2 duyệt trùng sẽ nhận \tcode{409 Conflict}).
-  \item \textbf{Nâng quyền nguyên tử:} Khi \tcode{approve}, trong cùng transaction cập nhật \tcode{status = 'approved'} và \tcode{UPDATE users SET role = 'seller' WHERE id = $1 AND role = 'customer'}.
-  \item \textbf{Tự đồng bộ ở Frontend:} \tcode{SellerPanel.jsx} phát hiện \tcode{application.status === 'approved'} khi \tcode{user.role === 'customer'} sẽ tự gọi \tcode{checkAuth()} để nhận Access Token mới mang quyền \tcode{seller} ngay lập tức.
+  \item \textbf{Nộp hồ sơ chống nộp trùng:} \textit{Tech stack:} \tcode{pg}, \tcode{Express}. Khi Customer gọi \tcode{POST /api/auth/seller/apply}, backend kiểm tra vai trò tươi từ NeonDB bằng \tcode{pool.query('SELECT role FROM users WHERE id = $1')} rồi \tcode{INSERT INTO seller_applications}; nếu có đơn \tcode{pending} tồn tại, bắt mã lỗi PostgreSQL \tcode{err.code === '23505'} từ Partial Unique Index \tcode{uq_seller_applications_one_pending} và trả \tcode{409 Conflict}.
+  \item \textbf{Xác thực quyền Admin tươi (\tcode{fresh: true}):} \textit{Tech stack:} \tcode{pg}, \tcode{Express}. Middleware \tcode{requireRole('admin', { fresh: true })} không tin hoàn toàn claim \tcode{role} trong JWT (có độ trễ tới 15 phút) mà truy vấn lại \tcode{users.role} từ NeonDB để ngăn tài khoản vừa bị hạ quyền vẫn duyệt được đơn.
+  \item \textbf{Xét duyệt nguyên tử chống 2 Admin duyệt đè:} \textit{Tech stack:} \tcode{pg}. Trong \tcode{withTransaction}, gọi \tcode{client.query('SELECT ... FROM seller_applications WHERE id = $1 FOR UPDATE')} để khóa độc quyền bản ghi; nếu \tcode{status !== 'pending'} trả ngay \tcode{409}. Khi duyệt (\tcode{approve}), chạy đồng thời \tcode{UPDATE seller_applications SET status = 'approved', reviewed_by = $2, reviewed_at = NOW()} và \tcode{UPDATE users SET role = 'seller' WHERE id = $1 AND role = 'customer'} rồi \tcode{COMMIT}.
+  \item \textbf{Tự đồng bộ quyền mới phía Frontend:} \textit{Tech stack:} \tcode{React} (\tcode{useEffect}), \tcode{AuthContext}. Trong \tcode{SellerPanel.jsx}, khi \tcode{application.status === 'approved'} nhưng \tcode{user.role === 'customer'}, component tự gọi \tcode{checkAuth()} kích hoạt \tcode{refreshSession()} để nhận Access Token mới mang claim \tcode{role: 'seller'} ngay mà không bắt người dùng đăng xuất.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 3: FEATURE 2 - CATALOG, SPU/SKU, BUY BOX & R2 MEDIA
+% ============================================================================
+\newpage
+\section{Feature 2: Sản phẩm \& Danh mục Đa biến thể}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Dịch vụ:} \tcode{services/catalog-service} chạy trên cổng HTTP \tcode{4002}.
+  \item \textbf{Lưu trữ \& Hạ tầng:} MongoDB Atlas (database \tcode{amazon_catalog}, 6 collections), Upstash Redis (Cache-Aside + Mutex Lock Lua Scripts) và Cloudflare R2 (Presigned PUT URLs).
+  \item \textbf{Phạm vi:} Quản lý mô hình SPU/SKU với \textit{Attribute Pattern}, cây danh mục đa cấp (\textit{Materialized Paths}), thuật toán xếp hạng \textbf{Buy Box} giữa nhiều Seller, upload ảnh/video trực tiếp lên Cloudflare R2, chống \textit{Cache Stampede} bằng Redis Mutex Lock, và xóa SPU/SKU/Offers cho Admin.
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (MongoDB Atlas \& Upstash Redis)}
+
+\subsubsection{MongoDB Atlas --- Catalog Service}
+Khởi tạo index tại \tcode{services/catalog-service/src/config/db.js} và seed đồng bộ 43 SPU / 44 SKU / 88 Offers (khớp 100\% trang Home, tiền tệ \tcode{VND}) tại \tcode{src/scripts/seed.js}:
+
+{\footnotesize
+\begin{longtable}{|L{3.1cm}|L{2.8cm}|L{5.0cm}|L{4.6cm}|}
+  \caption{Schema 6 Collections MongoDB của \code{catalog-service} (\code{amazon\_catalog})} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Collection} & \textbf{Trường chính} & \textbf{Ràng buộc / Indexes} & \textbf{Vai trò nghiệp vụ} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Collection} & \textbf{Trường chính} & \textbf{Ràng buộc / Indexes} & \textbf{Vai trò nghiệp vụ} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{categories} & \tcode{_id} (UUID), \tcode{name}, \tcode{parentId}, \tcode{path}, \tcode{depth}, \tcode{attributeDefinitions[]} & \tcode{path: 1}; \tcode{UNIQUE (parentId, name)} & Cây danh mục đa cấp (\tcode{,root,child,}) và định nghĩa kiểu specs cho từng ngành hàng \\
+  \hline
+  \tcode{products} (SPU) & \tcode{_id}, \tcode{inventorySpuId}, \tcode{name}, \tcode{brand}, \tcode{categoryId}, \tcode{categoryPath}, \tcode{specs[]}, \tcode{variationAxes[]}, \tcode{media[]}, \tcode{status} & \tcode{(categoryPath, status)}; \tcode{(specs.key, specs.value)}; \tcode{text(name, brand)} & Đơn vị sản phẩm gốc (Attribute Pattern + denormalized \tcode{categoryPath}) \\
+  \hline
+  \tcode{skus} & \tcode{_id}, \tcode{spuId}, \tcode{inventorySkuId}, \tcode{barcode}, \tcode{attributes[]}, \tcode{variantKey}, \tcode{currency} & \tcode{UNIQUE (spuId, variantKey)}; \tcode{UNIQUE (barcode)} & Biến thể vật lý chuẩn hóa, liên kết \tcode{inventorySkuId} sang \tcode{inventory-service} \\
+  \hline
+  \tcode{offers} & \tcode{_id}, \tcode{skuId}, \tcode{spuId}, \tcode{sellerId}, \tcode{priceMinor}, \tcode{shippingMinor}, \tcode{stock}, \tcode{active}, \tcode{currency} & \tcode{UNIQUE (skuId, sellerId)}; \tcode{spuId}; \tcode{(sellerId, spuId)} & Đề xuất giá, phí ship và tồn kho của từng Seller cho cùng 1 SKU (đầu vào Buy Box) \\
+  \hline
+  \tcode{sellers} & \tcode{_id} (auth userId), \tcode{name}, \tcode{reputation} (0--5), \tcode{active} & \tcode{_id} & Hồ sơ uy tín Seller do Admin quản lý phục vụ chấm điểm Buy Box \\
+  \hline
+  \tcode{uploads} & \tcode{_id} (ticketId), \tcode{productId}, \tcode{ownerId}, \tcode{key}, \tcode{size}, \tcode{contentType}, \tcode{expiresAt} & \textbf{TTL Index} \tcode{expiresAt} (\tcode{expireAfterSeconds: 0}) & Vé xác thực upload R2 (sống 10 phút) chống chèn URL giả mạo \\
+\end{longtable}
+}
+
+\subsubsection{Upstash Redis Keys \& Lua Scripts}
+{\footnotesize
+\begin{longtable}{|L{4.8cm}|C{1.6cm}|C{1.8cm}|L{7.3cm}|}
+  \caption{Cấu trúc khóa Redis của \code{catalog-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{catalog:product:{<spuId>}} & \tcode{STRING} & 60s & Cache JSON chi tiết SPU + SKUs + Offers đã xếp hạng Buy Box (dùng hash tag \tcode{{id}} tương thích Redis Cluster) \\
+  \hline
+  \tcode{catalog:product:{<spuId>}:lock} & \tcode{STRING} & 10s (PX 10000) & Khóa Mutex chứa UUID lease token chống Cache Stampede \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Xác thực \& Kiểm định đầu vào (\tcode{middleware/http.js}, \tcode{services/validation.js}):} Dùng \tcode{zod} với \tcode{.strict()} kiểm tra nghiêm ngặt mọi payload và query; dùng \tcode{jsonwebtoken} xác thực JWT HS256 chung \tcode{JWT_ACCESS_SECRET} với \tcode{auth-service}; dùng \tcode{express-rate-limit} giới hạn 120 request ghi/phút/IP.
+  \item \textbf{Buy Box Engine (\tcode{services/buybox.js}):} Hàm \tcode{rankOffers(offers, currency)} chấm điểm và sắp xếp mọi offer hợp lệ cùng SKU để chọn \tcode{buyBox = offers[0]}.
+  \item \textbf{Cache Stampede Protection (\tcode{services/cache.js}):} Đóng gói 3 Lua Script (\tcode{publish}, \tcode{release}, \tcode{invalidate}) đảm bảo chỉ 1 loader truy vấn MongoDB khi hụt cache và vô hiệu hóa lease ngay khi có thao tác ghi.
+  \item \textbf{Cloudflare R2 Media Service (\tcode{services/media.js}):} Dùng \tcode{@aws-sdk/client-s3} và \tcode{@aws-sdk/s3-request-presigner} cấp Presigned PUT URL 60s và xác minh \tcode{HeadObjectCommand} trước khi lưu vào MongoDB.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.0cm}|L{3.1cm}|L{6.2cm}|}
+  \caption{Toàn bộ 13 REST API Endpoints của \code{catalog-service} (Port 4002)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{GET} & \tcode{/api/catalog/health} & Public & Kiểm tra kết nối MongoDB Atlas \& Upstash Redis \\
+  \hline
+  \tcode{GET} & \tcode{/api/catalog/categories} & Public & Liệt kê cây danh mục (\tcode{?parentId=} hoặc \tcode{?rootId=}) \\
+  \hline
+  \tcode{POST} & \tcode{/api/catalog/categories} & \tcode{admin} & Tạo danh mục mới kèm \tcode{attributeDefinitions} (tối đa sâu 10 cấp) \\
+  \hline
+  \tcode{GET} & \tcode{/api/catalog/products} & Public & Danh sách SPU active lọc theo \tcode{q}, \tcode{categoryId} (cả cây con), \tcode{specs} JSON \\
+  \hline
+  \tcode{POST} & \tcode{/api/catalog/products} & \tcode{admin} & Tạo SPU mới (validate specs theo danh mục) \\
+  \hline
+  \tcode{GET} & \tcode{/api/catalog/products/:id} & Public & Chi tiết SPU + SKUs + Offers + Buy Box (qua Redis Mutex Cache) \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/catalog/products/:id} & \tcode{admin} & Cập nhật thông tin/specs SPU và invalidate cache \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/catalog/products/:id} & \tcode{admin} & Xóa SPU cùng toàn bộ SKUs, Offers liên quan và invalidate cache \\
+  \hline
+  \tcode{POST} & \tcode{/api/catalog/products/:id/skus} & \tcode{admin} & Tạo biến thể SKU (kèm \tcode{inventorySkuId} tùy chọn) \\
+  \hline
+  \tcode{PUT} & \tcode{/api/catalog/sellers/:userId} & \tcode{admin} & Duyệt/cập nhật uy tín Seller và invalidate mọi SPU liên quan \\
+  \hline
+  \tcode{PUT} & \tcode{/api/catalog/skus/:id/offer} & \tcode{seller} & Seller cập nhật giá/phí ship/tồn kho của chính mình \\
+  \hline
+  \tcode{POST} & \tcode{/api/catalog/products/:id/uploads} & \tcode{admin} & Xin Presigned PUT URL (60s) và tạo vé \tcode{uploads} \\
+  \hline
+  \tcode{POST} & \tcode{/api/catalog/products/:id/media} & \tcode{admin} & Xác thực \tcode{HeadObject} trên R2 và gắn media vào SPU \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Client \tcode{lib/catalog.js}:} Hỗ trợ chế độ proxy sản xuất (\tcode{USE_PROXY}), cung cấp \tcode{readCatalog}, \tcode{writeCatalog} (tái sử dụng Axios interceptor JWT từ \tcode{lib/axios.js}) và hàm \tcode{money(minor, currency)} định dạng chuẩn cả \tcode{VND} lẫn \tcode{USD}.
+  \item \textbf{Trang Danh mục \tcode{/products} (\tcode{app/products/page.jsx}):} Dùng \tcode{PageShell} Liquid Glass (gắn link \textit{Catalog} trên header chính), dropdown cây danh mục thụt lề theo \tcode{depth}, ô lọc \tcode{specs} JSON, phân trang và nút \textit{Delete} nhanh cho Admin.
+  \item \textbf{Trang Chi tiết SPU \& Buy Box \tcode{/catalog/[id]} (\tcode{app/catalog/[id]/page.jsx}):} Chọn biến thể theo \tcode{variationAxes}, bảng so sánh Seller kèm điểm Buy Box, nút \textbf{Add to Cart} nối trực tiếp vào \tcode{CartContext} (Redis \tcode{cart-service} bằng \tcode{inventorySkuId}), link sang Reviews/Q\&A và nút \textit{Delete Product} cho Admin.
+  \item \textbf{Trang Quản trị \tcode{/catalog/manage} (\tcode{app/catalog/manage/page.jsx}):} Gắn liên kết trực tiếp từ \textit{Seller Central} (\tcode{/seller}), cung cấp console tạo/sửa/xóa Danh mục, SPU, SKU, Seller, Offer và trình upload ảnh/video trực tiếp lên Cloudflare R2.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 2.1: Mô hình SPUs/SKUs \& Attribute Pattern}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Kiểm định động theo ngành hàng khi tạo SPU:} \textit{Tech stack:} \tcode{zod}, \tcode{mongodb}. Khi Admin gọi \tcode{POST /api/catalog/products}, \tcode{productInput.parse(req.body)} của \tcode{zod} (với \tcode{.strict()}) kiểm tra cấu trúc và loại bỏ trường lạ; sau đó gọi \tcode{db.collection('categories').findOne({ _id: input.categoryId })} để đọc \tcode{attributeDefinitions} và đối chiếu kiểu \tcode{typeof attr.value === def.type} + cờ \tcode{required} nhằm đảm bảo mỗi ngành hàng (Laptop, Smartphone, Chocolate) có bộ thông số riêng biệt nhưng luôn đúng kiểu.
+  \item \textbf{Chuẩn hóa tổ hợp biến thể SKU chống trùng:} \textit{Tech stack:} \tcode{JavaScript Built-in} (\tcode{Array.prototype.sort}, \tcode{JSON.stringify}), \tcode{mongodb}. Khi gọi \tcode{POST /products/:id/skus}, hàm \tcode{variantKey()} sắp xếp mảng \tcode{attributes} theo thứ tự từ điển khóa (\tcode{a.key.localeCompare(b.key)}) rồi tuần tự hóa bằng \tcode{JSON.stringify(...)}; kết hợp lệnh \tcode{db.collection('skus').insertOne(sku)} cùng unique index \tcode{{ spuId: 1, variantKey: 1 }} và \tcode{{ barcode: 1 }} của MongoDB để chặn tuyệt đối 2 SKU cùng tổ hợp thuộc tính (\tcode{409 Conflict}).
+  \item \textbf{Lọc đa thông số kỹ thuật (Attribute Pattern Query):} \textit{Tech stack:} \tcode{mongodb}, \tcode{zod}. Khi khách truyền \tcode{?specs={"ram":{"min":16}}}, hàm \tcode{specFilter()} phân tích JSON, kiểm định qua \tcode{z.record()} rồi biên dịch thành toán tử MongoDB \tcode{{ specs: { $all: [{ $elemMatch: { key: 'ram', value: { $gte: 16 } } }] } }}; việc dùng \tcode{$elemMatch} bắt buộc \tcode{key} và \tcode{value} khớp trên \textit{cùng một phần tử mảng} và tận dụng trực tiếp compound index \tcode{{ 'specs.key': 1, 'specs.value': 1 }}.
+\end{enumerate}
+
+\subsubsection{Sub-feature 2.2: Cây danh mục Đa cấp (Materialized Paths)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Xây dựng đường dẫn vật chất hóa khi tạo danh mục:} \textit{Tech stack:} \tcode{node:crypto}, \tcode{mongodb}. Gọi \tcode{crypto.randomUUID()} sinh \tcode{_id}; nếu có \tcode{parentId}, đọc danh mục cha bằng \tcode{findOne()} (kiểm tra \tcode{parent.depth < 10}), sau đó ghép chuỗi \tcode{path = (parent?.path || ',') + _id + ','} và \tcode{depth = parent ? parent.depth + 1 : 0} rồi ghi bằng \tcode{insertOne()}.
+  \item \textbf{Phi chuẩn hóa \tcode{categoryPath} lên SPU:} \textit{Tech stack:} \tcode{mongodb}. Khi tạo SPU, sao chép nguyên chuỗi \tcode{category.path} vào trường \tcode{products.categoryPath} đã đánh compound index \tcode{{ categoryPath: 1, status: 1 }}.
+  \item \textbf{Truy vấn toàn bộ cây con trong 1 câu lệnh không đệ quy:} \textit{Tech stack:} \tcode{mongodb}. Khi gọi \tcode{GET /api/catalog/products?categoryId=<rootId>}, backend lấy \tcode{category.path} rồi thực thi \tcode{db.collection('products').find({ categoryPath: { $regex: '^' + category.path }, status: 'active' }).maxTimeMS(3000).toArray()}; ký tự neo đầu chuỗi \tcode{^} cho phép MongoDB dùng B-Tree index range scan thay vì full collection scan.
+\end{enumerate}
+
+\subsubsection{Sub-feature 2.3: Thuật toán Xếp hạng Buy Box}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Tổng hợp đa bảng SPU $\rightarrow$ SKUs $\rightarrow$ Offers $\rightarrow$ Sellers:} \textit{Tech stack:} \tcode{mongodb}. Trong \tcode{GET /api/catalog/products/:id}, gọi \tcode{db.collection('products').aggregate([...], { maxTimeMS: 5000 })} sử dụng chuỗi \tcode{$match} và 3 tầng \tcode{$lookup} lồng nhau (kèm \tcode{$unwind: '$seller'} và \tcode{$project} ẩn thông tin nhạy cảm) để gom đủ dữ liệu định giá và uy tín Seller trong 1 pipeline duy nhất.
+  \item \textbf{Chấm điểm và chọn Seller chiến thắng Buy Box:} \textit{Tech stack:} \tcode{JavaScript Built-in} (\tcode{Array.prototype.filter}, \tcode{Math.min}, \tcode{Array.prototype.sort}). Hàm \tcode{rankOffers(offers, currency)} lọc các offer có \tcode{active && stock > 0 && seller.active && currency === env.CATALOG_CURRENCY}, tính tổng chi phí \tcode{totalMinor = priceMinor + shippingMinor}, tìm \tcode{min = Math.min(...)} rồi chấm điểm:
+  \[
+    \text{score} = 0.70 \cdot \frac{\text{min}}{\text{totalMinor}} + 0.10 \cdot \min\!\left(\frac{\text{stock}}{20},\, 1\right) + 0.20 \cdot \frac{\text{reputation}}{5}
+  \]
+  Sau đó sắp xếp bằng \tcode{.sort((a, b) => b.score - a.score || a.totalMinor - b.totalMinor || a.sellerId.localeCompare(b.sellerId))} để phá hòa xác định và gán \tcode{sku.buyBox = sku.offers[0] || null}.
+  \item \textbf{Kết nối Buy Box tới Giỏ hàng Redis:} \textit{Tech stack:} \tcode{React}, \tcode{CartContext}. Tại \tcode{/catalog/[id]}, khi khách bấm \textit{Add to Cart}, Frontend truyền \tcode{sku.inventorySkuId} cùng giá từ offer đang chọn (mặc định là \tcode{sku.buyBox}) vào \tcode{useCart().addItem(...)} để đẩy trực tiếp vào Redis \tcode{cart-service} và đồng bộ sang \tcode{/checkout}.
+\end{enumerate}
+
+\subsubsection{Sub-feature 2.4: Upload Ảnh/Video trực tiếp qua Presigned URLs (Cloudflare R2)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Cấp Presigned PUT URL kèm vé xác thực:} \textit{Tech stack:} \tcode{@aws-sdk/client-s3}, \tcode{@aws-sdk/s3-request-presigner}, \tcode{node:crypto}, \tcode{mongodb}. Khi Admin gọi \tcode{POST /products/:id/uploads}, backend kiểm tra loại tệp (\tcode{jpeg/png/webp/mp4/webm}, $\le 50\text{MiB}$) bằng \tcode{zod}, sinh \tcode{ticketId = crypto.randomUUID()}, gọi \tcode{getSignedUrl(s3, new PutObjectCommand({ Bucket, Key, ContentType, Metadata: { ticket: ticketId } }), { expiresIn: 60, signableHeaders: new Set(['content-type']) })} để tạo URL ký có hạn 60 giây, đồng thời lưu bản ghi vé vào collection \tcode{uploads} (TTL 10 phút).
+  \item \textbf{Tải trực tiếp từ trình duyệt lên R2 (bỏ qua Express):} \textit{Tech stack:} \tcode{Fetch API} (Browser). Frontend gọi \tcode{fetch(signed.uploadUrl, { method: 'PUT', headers: signed.headers, body: file })} (cố ý không dùng Axios auth để tránh rò rỉ JWT sang bucket R2), giúp tệp nặng hàng chục MB không đi xuyên qua RAM/băng thông Node.js.
+  \item \textbf{Xác minh thực thể trên R2 trước khi lưu DB:} \textit{Tech stack:} \tcode{@aws-sdk/client-s3}, \tcode{mongodb}. Khi trình duyệt gọi \tcode{POST /products/:id/media} kèm \tcode{ticketId}, backend gọi \tcode{s3.send(new HeadObjectCommand({ Bucket, Key }))} đối chiếu \tcode{head.ContentLength === ticket.size}, \tcode{head.ContentType === ticket.contentType} và \tcode{head.Metadata.ticket === ticketId}. Nếu sai lệch, lập tức gọi \tcode{s3.send(new DeleteObjectCommand(...))} xóa vật thể gian lận; nếu hợp lệ, gọi \tcode{db.collection('products').updateOne({ _id }, { $addToSet: { media } })} (chống trùng lặp khi retry) và gọi \tcode{cache.invalidate(productId)}.
+\end{enumerate}
+
+\subsubsection{Sub-feature 2.5: Cache-Aside \& Chống Cache Stampede bằng Redis Mutex Lock}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Kiểm tra Cache \& Tranh giành Mutex Lock:} \textit{Tech stack:} \tcode{ioredis}, \tcode{node:crypto}. Khi có 1.000 request cùng gọi \tcode{GET /products/:id} lúc cache hết hạn, tất cả gọi \tcode{redis.get(key)}; nếu miss, mỗi request sinh \tcode{candidate = crypto.randomUUID()} và gọi \tcode{redis.set(key + ':lock', candidate, 'PX', 10000, 'NX')}. Nhờ cờ nguyên tử \tcode{NX}, duy nhất 1 request nhận \tcode{'OK'} trở thành loader truy vấn MongoDB; 999 request còn lại nhận \tcode{null}, ngủ jitter ngẫu nhiên \tcode{40--100ms} bằng \tcode{setTimeout} rồi đọc lại cache (tối đa \tcode{waitMs = 12000ms}).
+  \item \textbf{Kiểm tra kép \& Xuất bản an toàn bằng Lease Token:} \textit{Tech stack:} \tcode{ioredis} (Lua). Loader kiểm tra lại \tcode{redis.get(key)} lần 2 (tránh tải lại nếu vừa có loader trước hoàn tất), thực thi MongoDB \tcode{aggregate()}, rồi gọi \tcode{redis.eval(publish, 2, key, lockKey, token, JSON.stringify(value), ttl)} --- script Lua chỉ gọi \tcode{SET ... EX ttl} khi \tcode{redis.call('get', KEYS[2]) == ARGV[1]}, ngăn loader bị chậm ghi đè dữ liệu cũ sau khi có thao tác ghi mới.
+  \item \textbf{Giải phóng khóa \& Vô hiệu hóa Lease khi ghi mới:} \textit{Tech stack:} \tcode{ioredis} (Lua). Khối \tcode{finally} luôn gọi Lua \tcode{release} để chỉ chủ sở hữu \tcode{token} mới xóa được lock; đồng thời mọi API ghi (\tcode{PATCH}/\tcode{DELETE} SPU, \tcode{POST} SKU, \tcode{PUT} Seller/Offer, \tcode{POST} Media) đều gọi \tcode{redis.eval(invalidate, 2, key, lockKey)} xóa đồng thời cả cache lẫn lease đang chạy.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 4: FEATURE 3 - SEARCH & RECOMMENDATIONS
+% ============================================================================
+\newpage
+\section{Feature 3: Tìm kiếm Mờ (Atlas Search) \& Gợi ý Sản phẩm}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Dịch vụ:} \tcode{services/search-service} chạy trên cổng HTTP \tcode{4003}.
+  \item \textbf{Lưu trữ:} MongoDB Atlas (kèm chỉ mục \textbf{Atlas Search / Apache Lucene} mang tên \tcode{products_search}) + Upstash Redis (Cache Autocomplete và Sorted Set thống kê Trending 24h).
+  \item \textbf{Phạm vi:} Tìm kiếm toàn văn \& tìm kiếm mờ (\textit{Fuzzy Search}), bộ lọc đa chiều động (\textit{Dynamic Faceted Filtering}), thanh gợi ý \textit{Autocomplete} debounce 200ms, Top 10 \textit{Trending Searches} 24h và gợi ý \textit{Frequently Bought Together (FBT)} --- tất cả đã tích hợp thẳng vào trang chủ Home (\tcode{/}) và trang Checkout (\tcode{/checkout}).
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (MongoDB Atlas Search \& Upstash Redis)}
+
+\subsubsection{MongoDB Atlas --- Search Service}
+Đồng bộ toàn bộ 44 SKU của trang Home (kèm ảnh \tcode{thumbnailUrl}, \tcode{spuId}, \tcode{brand}, \tcode{category}, \tcode{attributes.ram}, \tcode{price}) qua \tcode{src/scripts/seed-products.js} và tạo index Atlas Search qua \tcode{src/scripts/create-search-index.js}:
+
+{\footnotesize
+\begin{longtable}{|L{3.1cm}|L{3.2cm}|L{4.8cm}|L{4.4cm}|}
+  \caption{Collections MongoDB và cấu hình Atlas Search Index của \code{search-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thành phần} & \textbf{Trường chính} & \textbf{Index / Mapping} & \textbf{Vai trò} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Thành phần} & \textbf{Trường chính} & \textbf{Index / Mapping} & \textbf{Vai trò} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{products} & \tcode{_id}, \tcode{sku}, \tcode{spuId}, \tcode{name}, \tcode{variant}, \tcode{description}, \tcode{brand}, \tcode{category}, \tcode{sellerName}, \tcode{thumbnailUrl}, \tcode{attributes.ram}, \tcode{price} & \tcode{UNIQUE (sku)}; Atlas Search Index \tcode{products_search} (\tcode{name}: \tcode{string} + \tcode{autocomplete}, \tcode{brand}/\tcode{category}/\tcode{ram}: \tcode{stringFacet}, \tcode{price}: \tcode{numberFacet}) & Kho chỉ mục tìm kiếm toàn văn, mờ và đếm facet cho toàn bộ 44 sản phẩm \\
+  \hline
+  \tcode{product_affinity} & \tcode{productId}, \tcode{related: [{ productId, score }]}, \tcode{updatedAt} & \tcode{UNIQUE (productId)} & Ma trận đồng xuất hiện tính sẵn bởi job \tcode{build-frequently-bought.js} \\
+\end{longtable}
+}
+
+\subsubsection{Upstash Redis Keys}
+{\footnotesize
+\begin{longtable}{|L{4.8cm}|C{1.6cm}|C{1.8cm}|L{7.3cm}|}
+  \caption{Cấu trúc khóa Redis của \code{search-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{autocomplete:<prefix>} & \tcode{STRING} & 60s & Cache danh sách tối đa 8 tên sản phẩm gợi ý theo tiền tố \\
+  \hline
+  \tcode{search:trending:<epochHour>} & \tcode{ZSET} & 25 giờ & Bucket theo từng giờ lưu số lượt tìm kiếm của mỗi từ khóa (\tcode{ZINCRBY}) \\
+  \hline
+  \tcode{search:trending:top} & \tcode{ZSET} & 60s & Kết quả gộp (\tcode{ZUNIONSTORE}) 24 bucket giờ gần nhất phục vụ Top 10 Trending \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Search \& Facet Pipeline (\tcode{search.service.js}, \tcode{facet.service.js}):} Xây dựng duy nhất 1 MongoDB Aggregation Pipeline kết hợp \tcode{$search.facet} và \tcode{$facet} + \tcode{$$SEARCH_META} để trả về đồng thời sản phẩm phân trang, tổng kết quả và số đếm từng bộ lọc (\tcode{category}, \tcode{brand}, \tcode{ram}, \tcode{price}).
+  \item \textbf{Autocomplete \& Trending (\tcode{autocomplete.service.js}, \tcode{trending.service.js}):} Kết hợp Lucene \tcode{autocomplete} + cache Redis 60s; theo dõi từ khóa theo cửa sổ trượt 24 giờ chia theo bucket giờ (\tcode{ZINCRBY} + \tcode{ZUNIONSTORE}).
+  \item \textbf{Recommendation Engine (\tcode{recommendation.service.js}, \tcode{jobs/build-frequently-bought.js}):} Job batch tính điểm đồng xuất hiện từ giỏ đơn hàng mẫu (\tcode{sample-orders.json}) ghi vào \tcode{product_affinity} bằng \tcode{bulkWrite}.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.2cm}|L{2.8cm}|L{6.3cm}|}
+  \caption{REST API Endpoints của \code{search-service} (Port 4003)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{GET} & \tcode{/health} & Public & Kiểm tra trạng thái sống của \tcode{search-service} \\
+  \hline
+  \tcode{GET} & \tcode{/api/search?q=&brand=&ram=&price=&page=} & Public & Tìm kiếm mờ + lọc đa chiều động và trả về \tcode{{ products, facets, total }} \\
+  \hline
+  \tcode{GET} & \tcode{/api/search/autocomplete?q=} & Public & Trả tối đa 8 tên sản phẩm gợi ý khi gõ ($\ge 2$ ký tự) \\
+  \hline
+  \tcode{GET} & \tcode{/api/search/trending} & Public & Trả Top 10 từ khóa được tìm kiếm nhiều nhất trong 24h \\
+  \hline
+  \tcode{GET} & \tcode{/api/search/recommendations/:productId} & Public & Trả tối đa 6 sản phẩm \textit{Frequently Bought Together} \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Tích hợp trực tiếp vào Trang chủ Home \tcode{/} (\tcode{app/page.jsx}):} Thanh tìm kiếm dùng hook \tcode{useDebounce(query, 200)} hiển thị dropdown \textit{Trending searches (24h)} khi ô trống và \textit{Suggestions} khi đang gõ; hiển thị các chip lọc động \textit{Brand}, \textit{RAM}, \textit{Price} kèm số lượng đếm từ \tcode{search-service}; tự động khớp \tcode{sku} với tồn kho sống từ \tcode{inventory-service} và fallback mượt sang lọc client-side nếu \tcode{search-service} tạm ngưng.
+  \item \textbf{Gợi ý mua kèm trong \tcode{/checkout}:} Component \tcode{FrequentlyBoughtTogether.jsx} và \tcode{SearchResults.jsx} hiển thị thẻ sản phẩm kèm ảnh \tcode{thumbnailUrl}, giá VND và nút \textit{+ Add to cart} đẩy thẳng vào \tcode{CartContext}.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 3.1: Full-Text Fuzzy Search \& Dynamic Faceted Filtering}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Xây dựng bộ lọc đa chiều (OR trong nhóm, AND khác nhóm):} \textit{Tech stack:} \tcode{mongodb} (Atlas Search). Hàm \tcode{buildFilterClauses()} ánh xạ các bộ lọc đã chọn thành mảng điều kiện \tcode{compound.filter}: dùng toán tử \tcode{{ in: { path, value } }} cho \tcode{category}, \tcode{brand}, \tcode{attributes.ram} và toán tử \tcode{{ compound: { should: [{ range: { path: 'price', gte, lt } }], minimumShouldMatch: 1 } }} cho các khoảng giá.
+  \item \textbf{Thực thi tìm kiếm mờ \& đếm Facet trong 1 Aggregation Pipeline:} \textit{Tech stack:} \tcode{mongodb} (Apache Lucene). Gọi \tcode{col.aggregate(pipeline).toArray()} với stage \tcode{$search}:
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+      \item Nhánh \tcode{operator.compound.must} dùng \tcode{text: { query: q, path: ['name', 'description', 'brand'], fuzzy: { maxEdits: 2, prefixLength: 1 } }} để tìm khớp kể cả khi gõ sai tối đa 2 ký tự (như \tcode{"iphne"}, \tcode{"macbok"}).
+      \item Nhánh \tcode{facets} khai báo \tcode{type: 'string'} cho \tcode{brand}/\tcode{ram}/\tcode{category} và \tcode{type: 'number', boundaries: [0, 1000000, 10000000, 30000000, 1000000000000]} cho \tcode{price}, kèm \tcode{count: { type: 'total' }}.
+    \end{itemize}
+  \item \textbf{Trả đồng thời danh sách phân trang và metadata:} \textit{Tech stack:} \tcode{mongodb}. Stage tiếp theo dùng \tcode{$facet} chia 2 nhánh song song: \tcode{docs} chạy \tcode{$skip}, \tcode{$limit}, \tcode{$project} (kèm \tcode{{ $toString: '$_id' }}); và \tcode{meta} dùng \tcode{$replaceWith: '$$SEARCH_META'} để thu về số đếm chính xác từng facet trong duy nhất 1 lượt gọi DB.
+\end{enumerate}
+
+\subsubsection{Sub-feature 3.2: Autocomplete Debounce 200ms \& Trending Searches 24h}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Giảm tải gõ phím phía Client:} \textit{Tech stack:} \tcode{React} (\tcode{useState}, \tcode{useEffect}). Hook \tcode{useDebounce(query, 200)} dùng \tcode{setTimeout(..., 200)} kèm hàm dọn \tcode{clearTimeout} để chỉ gửi \tcode{GET /api/search/autocomplete?q=} sau khi người dùng dừng gõ 200ms và đạt $\ge 2$ ký tự.
+  \item \textbf{Tra cứu Cache Redis \& Lucene Autocomplete:} \textit{Tech stack:} \tcode{ioredis}, \tcode{mongodb}. Hàm \tcode{suggest(prefix)} kiểm tra trước bằng \tcode{redis.get('autocomplete:' + prefix)}; nếu miss, chạy \tcode{col.aggregate([{ $search: { index, autocomplete: { query: prefix, path: 'name', fuzzy: { maxEdits: 1 } } } }, { $limit: 8 }])} rồi lưu lại bằng \tcode{redis.set(cacheKey, JSON.stringify(names), 'EX', 60)}.
+  \item \textbf{Thống kê Top 10 Trending trong cửa sổ trượt 24 giờ:} \textit{Tech stack:} \tcode{ioredis}. Mỗi khi có tìm kiếm hợp lệ, hàm \tcode{track(keyword)} tính bucket giờ \tcode{Math.floor(Date.now() / 1000 / 3600)} và chạy \tcode{redis.multi().zincrby(bucketKey, 1, keyword).expire(bucketKey, 25 * 3600).exec()} để tăng điểm từ khóa. Khi đọc \tcode{GET /api/search/trending}, hàm \tcode{getTopTrending()} kiểm tra \tcode{redis.exists('search:trending:top')}; nếu chưa có thì gọi \tcode{redis.zunionstore(unionKey, 24, ...hourKeys)} và \tcode{redis.expire(unionKey, 60)}, sau đó gọi \tcode{redis.zrevrange(unionKey, 0, 9, 'WITHSCORES')} lấy Top 10 giảm dần theo lượt tìm.
+\end{enumerate}
+
+\subsubsection{Sub-feature 3.3: Hệ thống Gợi ý ``Frequently Bought Together'' (FBT)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Tính ma trận đồng xuất hiện ngoại tuyến (Batch Job):} \textit{Tech stack:} \tcode{node:fs}, \tcode{mongodb}. Script \tcode{build-frequently-bought.js} đọc giỏ đơn hàng mẫu bằng \tcode{fs.readFileSync(...)}, ánh xạ \tcode{sku -> _id.toString()}, đếm tần suất mọi cặp $(a, b)$ cùng xuất hiện trong 1 đơn, giữ Top 20 điểm cao nhất rồi ghi hàng loạt bằng \tcode{db.collection('product_affinity').bulkWrite(ops)} với \tcode{updateOne(..., { upsert: true })}.
+  \item \textbf{Truy vấn gợi ý \& Bảo toàn thứ tự xếp hạng:} \textit{Tech stack:} \tcode{mongodb} (\tcode{ObjectId}). Khi gọi \tcode{GET /api/search/recommendations/:productId}, backend đọc bản ghi bằng \tcode{findOne({ productId })}, chuyển danh sách \tcode{related} sang \tcode{new ObjectId(id)} (lọc qua \tcode{ObjectId.isValid()}), truy vấn \tcode{col.find({ _id: { $in: ids } }).project(PRODUCT_PROJECTION).toArray()} và sắp xếp lại kết quả theo đúng thứ tự điểm \tcode{score} ban đầu vì toán tử \tcode{$in} của MongoDB không bảo toàn thứ tự mảng.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 5: FEATURE 4 - SMART CART (REDIS + GRPC)
+% ============================================================================
+\newpage
+\section{Feature 4: Giỏ hàng Thông minh (Smart Cart)}
+
+\subsection{Tổng quan Feature}
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Dịch vụ:} \tcode{services/cart-service} chạy trên cổng HTTP \tcode{4004} (mặc định triển khai; hỗ trợ tùy biến qua \tcode{PORT} ở local).
+  \item \textbf{Lưu trữ \& Giao tiếp:} Upstash Redis (lưu giỏ hàng \& danh sách lưu mua sau dạng Hash với TTL 30 ngày cho Guest / 90 ngày cho User) kết hợp \textbf{gRPC Client} gọi sang \tcode{inventory-service} (\tcode{:50054}) để đối chiếu giá và tồn kho thực tế.
+  \item \textbf{Phạm vi:} Giỏ hàng Guest/User, tự động hợp nhất giỏ hàng khi đăng nhập (\textit{Guest-to-User Cart Merging}), phát hiện biến động giá \& tồn kho thời gian thực (\textit{Price Drift Detection}), \textit{Save for Later} và tích hợp hoàn toàn vào trang \tcode{/checkout} (thay thế hoàn toàn \tcode{localStorage}).
+\end{itemize}
+
+\subsection{Cơ sở dữ liệu (Upstash Redis Design)}
+{\footnotesize
+\begin{longtable}{|L{4.8cm}|C{1.6cm}|C{1.9cm}|L{7.2cm}|}
+  \caption{Cấu trúc khóa Redis của \code{cart-service}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Redis Key Pattern} & \textbf{Kiểu} & \textbf{TTL} & \textbf{Mục đích sử dụng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{cart:guest:<guestId>} & \tcode{HASH} & 30 ngày & Giỏ hàng khách vãng lai: field = \tcode{sku}, value = JSON \tcode{{ productId, spuId, sku, name, thumbnailUrl, qty, priceAtAdd, addedAt }} \\
+  \hline
+  \tcode{cart:user:<userId>} & \tcode{HASH} & 90 ngày & Giỏ hàng thành viên đã đăng nhập (cấu trúc tương tự) \\
+  \hline
+  \tcode{saved:guest:<guestId>} & \tcode{HASH} & 30 ngày & Danh sách \textit{Save for Later} của khách vãng lai \\
+  \hline
+  \tcode{saved:user:<userId>} & \tcode{HASH} & 90 ngày & Danh sách \textit{Save for Later} của thành viên \\
+\end{longtable}
+}
+
+\subsection{Backend Architecture \& gRPC Integration}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Middleware định danh kép (\tcode{identity.middleware.js}):} Tự động nhận diện chủ giỏ hàng từ \tcode{Authorization: Bearer <jwt>} (\tcode{type: 'user'}) hoặc cookie \tcode{httpOnly} \tcode{cart_guest_id} (\tcode{type: 'guest'}), luôn lưu song song \tcode{req.guestId} để phục vụ API \tcode{POST /api/cart/merge}.
+  \item \textbf{gRPC Client đối chiếu giá \& tồn kho (\tcode{grpc/clients/inventory.client.js}, \tcode{services/priceDrift.service.js}):} Nạp \tcode{proto/inventory.proto} qua \tcode{@grpc/proto-loader}, gọi \tcode{GetSkuSnapshots} (và \tcode{CheckStock} dự phòng) tới \tcode{inventory-service:50054} với timeout \tcode{2000ms} để lấy giá và tồn kho chuẩn từ NeonDB.
+  \item \textbf{Response đồng nhất (\tcode{cart.controller.js}):} Mọi thao tác đọc/ghi giỏ hàng đều trả về cùng một cấu trúc \tcode{{ success: true, items, saved, alerts }} giúp Frontend đồng bộ toàn bộ state chỉ bằng 1 hàm \tcode{applyCart()}.
+\end{enumerate}
+
+\subsection{Danh sách API Endpoints}
+{\footnotesize
+\begin{longtable}{|C{1.3cm}|L{5.2cm}|L{2.8cm}|L{6.3cm}|}
+  \caption{Toàn bộ 11 REST API Endpoints của \code{cart-service} (Port 4004)} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endfirsthead
+  \multicolumn{4}{l}{\footnotesize\textit{(Bảng tiếp theo từ trang trước)}} \\
+  \hline
+  \rowcolor{amzLightBg} \textbf{Method} & \textbf{Endpoint} & \textbf{Quyền} & \textbf{Mô tả chức năng} \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \endlastfoot
+  \tcode{GET} & \tcode{/health} & Public & Kiểm tra trạng thái sống \& kết nối Upstash Redis \\
+  \hline
+  \tcode{GET} & \tcode{/api/cart} & Guest / User & Lấy giỏ hàng, danh sách \tcode{saved} và cảnh báo \tcode{alerts} (Price Drift/Stock) \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/cart} & Guest / User & Xóa sạch giỏ hàng hiện tại (gọi sau khi đặt đơn Checkout thành công) \\
+  \hline
+  \tcode{POST} & \tcode{/api/cart/items} & Guest / User & Thêm SKU vào giỏ (lấy giá chuẩn từ \tcode{inventory-service} qua gRPC) \\
+  \hline
+  \tcode{PATCH} & \tcode{/api/cart/items/:sku} & Guest / User & Cập nhật số lượng \tcode{qty} (1--99) \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/cart/items/:sku} & Guest / User & Xóa 1 SKU khỏi giỏ hàng \\
+  \hline
+  \tcode{POST} & \tcode{/api/cart/merge} & \tcode{requireUser} & Gộp giỏ Guest (\tcode{cart_guest_id}) vào giỏ User sau khi đăng nhập \\
+  \hline
+  \tcode{POST} & \tcode{/api/cart/items/:sku/save-for-later} & Guest / User & Chuyển 1 SKU từ giỏ hàng sang danh sách \tcode{saved} \\
+  \hline
+  \tcode{POST} & \tcode{/api/cart/saved/:sku/move-to-cart} & Guest / User & Chuyển 1 SKU từ \tcode{saved} quay lại giỏ hàng \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/cart/saved/:sku} & Guest / User & Xóa 1 SKU khỏi danh sách \tcode{saved} \\
+  \hline
+  \tcode{POST} & \tcode{/api/cart/accept-price-changes} & Guest / User & Cập nhật \tcode{priceAtAdd} theo giá mới nhất để tắt cảnh báo lệch giá \\
+\end{longtable}
+}
+
+\subsection{Frontend (Next.js App Router)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Global Cart Context (\tcode{src/context/CartContext.jsx}, \tcode{src/lib/cartApi.js}):} Bọc toàn bộ ứng dụng trong \tcode{RootLayout}, thay thế hoàn toàn \tcode{localStorage} trên Home (\tcode{/}), chi tiết sản phẩm (\tcode{/products/[spuId]}, \tcode{/catalog/[id]}), \tcode{PageShell.jsx}, \tcode{/account} và \tcode{/checkout}.
+  \item \textbf{Tích hợp trực tiếp vào \tcode{/checkout} (\tcode{app/checkout/page.jsx}):} Cho phép cả khách chưa đăng nhập (huy hiệu \textit{Guest Cart}) xem/sửa số lượng, xem hộp cảnh báo \textit{Price Drift} kèm nút \textit{Accept new prices}, dùng \textit{Save for Later} / \textit{Move to cart} và xem \textit{Frequently Bought Together}; khi khách bấm \textit{Sign in \& merge cart} và đăng nhập xong, \tcode{CartContext} tự động gọi \tcode{POST /api/cart/merge} rồi cho phép chọn địa chỉ, áp voucher và đặt đơn.
+\end{enumerate}
+
+\subsection{Chi tiết hoạt động của các Sub-feature}
+
+\subsubsection{Sub-feature 4.1: Hợp nhất Giỏ hàng Guest-to-User (Cart Merging)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Cấp danh tính Guest bằng Cookie bảo mật:} \textit{Tech stack:} \tcode{Express}, \tcode{cookie-parser}, \tcode{node:crypto}. Khi khách chưa đăng nhập gửi request đầu tiên, middleware \tcode{resolveCartOwner} đọc \tcode{req.cookies.cart_guest_id}; nếu chưa có, gọi \tcode{crypto.randomUUID()} tạo \tcode{guestId} và gọi \tcode{res.cookie('cart_guest_id', guestId, { httpOnly: true, sameSite, secure, maxAge })} (TTL 30 ngày) để mọi thao tác tiếp theo ghi vào \tcode{cart:guest:<guestId>}.
+  \item \textbf{Tự động phát hiện sự kiện đăng nhập ở Frontend:} \textit{Tech stack:} \tcode{React} (\tcode{useRef}, \tcode{useEffect}), \tcode{Axios}. Trong \tcode{CartProvider}, \tcode{prevUserId = useRef(null)} theo dõi trạng thái chuyển từ \tcode{null -> user.id}; ngay khoảnh khắc khách vừa đăng nhập, Frontend gọi \tcode{cartApi.mergeGuestCart()} (\tcode{POST /api/cart/merge}) kèm đồng thời header \tcode{Authorization: Bearer} và cookie \tcode{cart_guest_id} (nhờ \tcode{withCredentials: true}).
+  \item \textbf{Gộp nguyên tử và xóa sạch giỏ Guest trên Redis:} \textit{Tech stack:} \tcode{ioredis}, \tcode{Express}. Hàm \tcode{mergeGuestIntoUser(guestId, userId)} đọc 4 Hash bằng \tcode{redis.hgetall(...)}, sau đó mở \tcode{const pipe = redis.multi()}: với mỗi SKU trong \tcode{guestCart}, nếu đã tồn tại trong \tcode{userCart} thì cộng dồn \tcode{Math.min(same.qty + item.qty, 99)} rồi gọi \tcode{pipe.hset(userCartKey, sku, JSON.stringify(merged))}; với \tcode{guestSaved} chỉ chép SKU chưa có; cuối cùng gọi \tcode{pipe.del(guestCartKey, guestSavedKey)} và \tcode{await pipe.exec()} để xóa sạch giỏ Guest, kèm \tcode{res.clearCookie('cart_guest_id')} ở phía HTTP.
+\end{enumerate}
+
+\subsubsection{Sub-feature 4.2: Kiểm tra Biến động giá \& Tồn kho qua gRPC (Price Drift Detection)}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Lưu mốc giá gốc lúc thêm vào giỏ:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{ioredis}. Khi gọi \tcode{POST /api/cart/items}, \tcode{cart-service} gọi gRPC \tcode{GetSkuSnapshots({ sku_ids: [sku] })} tới \tcode{inventory-service:50054} (đính kèm \tcode{new grpc.Metadata()} chứa \tcode{x-internal-key} và \tcode{deadline = Date.now() + 2000}) để lấy đơn giá thật từ NeonDB làm \tcode{priceAtAdd} (không tin giá từ client), rồi ghi vào Hash bằng \tcode{redis.hset()}.
+  \item \textbf{Đối chiếu thời gian thực khi mở giỏ hàng / Checkout:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{@grpc/proto-loader}. Mỗi khi \tcode{buildCart()} chạy, hàm \tcode{validateCart(items)} gọi gRPC \tcode{GetSkuSnapshots(skus)} lấy giá mới \tcode{unit_price} và tồn kho \tcode{available_stock}. Nếu \tcode{snap.price !== item.priceAtAdd}, tạo cảnh báo \tcode{PRICE_CHANGED} (\tcode{oldPrice}, \tcode{newPrice}); nếu \tcode{available <= 0} hoặc \tcode{available < item.qty}, tạo \tcode{OUT_OF_STOCK} / \tcode{INSUFFICIENT_STOCK}.
+  \item \textbf{Chấp nhận giá mới hàng loạt:} \textit{Tech stack:} \tcode{ioredis}. Khi khách bấm nút \textit{Accept new prices} (\tcode{POST /api/cart/accept-price-changes}), hàm \tcode{updatePrices()} gom toàn bộ lệnh \tcode{pipe.hset(key, sku, JSON.stringify({ ...item, priceAtAdd: newPrice }))} vào 1 \tcode{redis.multi().exec()} duy nhất để đồng bộ mốc giá và tắt cảnh báo.
+\end{enumerate}
+
+\subsubsection{Sub-feature 4.3: Tính năng Save for Later \& Dọn giỏ sau Checkout}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Chuyển sang danh sách chờ không mất dữ liệu:} \textit{Tech stack:} \tcode{ioredis}. Khi gọi \tcode{POST /api/cart/items/:sku/save-for-later}, hàm \tcode{saveItem()} đọc mục hiện tại bằng \tcode{redis.hget(cartKey, sku)} rồi chạy \tcode{redis.multi().hset(savedKey, sku, JSON.stringify(item)).hdel(cartKey, sku).exec()} để ghi sang \tcode{saved:} và xóa khỏi \tcode{cart:} nguyên tử (không bao giờ rơi vào trạng thái mất hàng giữa chừng), sau đó gia hạn TTL cả 2 khóa bằng \tcode{redis.multi().expire(...).exec()}.
+  \item \textbf{Đưa trở lại giỏ hàng có cộng dồn số lượng:} \textit{Tech stack:} \tcode{ioredis}. Khi gọi \tcode{moveToCart()}, kiểm tra \tcode{redis.hget(cartKey, sku)} nếu SKU đã có sẵn trong giỏ thì cộng \tcode{Math.min(inCart.qty + item.qty, 99)}, rồi chạy nguyên tử \tcode{redis.multi().hset(cartKey, ...).hdel(savedKey, sku).exec()}.
+  \item \textbf{Xóa sạch giỏ hàng sau khi đặt đơn Checkout:} \textit{Tech stack:} \tcode{ioredis}, \tcode{React}. Ngay khi \tcode{order-service} trả \tcode{201 Created} tại \tcode{/checkout}, Frontend gọi \tcode{clearCart()} (\tcode{DELETE /api/cart}) thực thi \tcode{redis.del(cartKey(owner))} nhằm làm trống giỏ trên mọi thiết bị ngay lập tức.
 \end{enumerate}
 
 % ============================================================================
@@ -577,7 +1015,7 @@ return 'REUSE'
 \subsection{Cơ sở dữ liệu (Database \& Redis Design)}
 
 \subsubsection{NeonDB PostgreSQL --- Inventory Service}
-Script khởi tạo tại \tcode{services/inventory-service/src/scripts/init-db.js} (seed sẵn 36 SKU mẫu thuộc 5 Seller gồm Apple, Chocolate, Drinks và Electronics --- mỗi SKU kèm ảnh \tcode{thumbnail_url}, trong đó có Flash Sale \tcode{sku-flash-headphone} với \tcode{available_stock = 1}):
+Script khởi tạo tại \tcode{services/inventory-service/src/scripts/init-db.js} (seed sẵn 44 SKU đồng nhất thuộc 5 Seller gồm Apple, Laptops \& Phụ kiện hợp nhất từ \tcode{search-service}, Chocolate, Drinks và Electronics --- mỗi SKU kèm ảnh \tcode{thumbnail_url}, trong đó có Flash Sale \tcode{sku-flash-headphone} với \tcode{available_stock = 1}):
 
 {\footnotesize
 \begin{longtable}{|L{3.2cm}|L{3.0cm}|L{4.8cm}|L{4.5cm}|}
@@ -881,8 +1319,8 @@ Script khởi tạo tại \tcode{services/order-service/src/scripts/init-db.js}:
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
   \item \textbf{gRPC Server (\tcode{proto/inventory.proto}, cổng \tcode{50054}):}
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
-      \item Cung cấp 6 RPC: \tcode{ReserveStock}, \tcode{CommitReservation}, \tcode{ReleaseReservation}, \tcode{ReturnStock}, \tcode{GetSkuSnapshots}, \tcode{GetSpuSellers}.
-      \item Hỗ trợ kiểm tra metadata \tcode{x-internal-key} tùy chọn.
+      \item Cung cấp 7 RPC: \tcode{CheckStock} (phục vụ \tcode{cart-service}), \tcode{ReserveStock}, \tcode{CommitReservation}, \tcode{ReleaseReservation}, \tcode{ReturnStock}, \tcode{GetSkuSnapshots}, \tcode{GetSpuSellers}.
+      \item Hỗ trợ kiểm tra metadata \tcode{x-internal-key} tùy chọn và tự nhận đường dẫn proto cho cả monorepo lẫn triển khai độc lập trên Railway.
       \item Lỗi nghiệp vụ (\tcode{OUT_OF_STOCK}, \tcode{SKU_NOT_FOUND}) trả trong payload \tcode{{ success: false, error_code }} để phân biệt với lỗi mạng/sập dịch vụ.
     \end{itemize}
   \item \textbf{RabbitMQ Topology (TTL + Dead-Letter Exchange):}
@@ -957,9 +1395,9 @@ Script khởi tạo tại \tcode{services/order-service/src/scripts/init-db.js}:
   \item \textbf{API Clients (\tcode{lib/servicesApi.js}):} Khởi tạo \tcode{inventoryApi}, \tcode{orderApi}, \tcode{reviewApi}, \tcode{notificationApi} dùng chung cơ chế auto-refresh từ \tcode{createApiClient}.
   \item \textbf{Trang \tcode{/checkout} (\tcode{app/checkout/page.jsx}):}
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
-      \item Tải SKU, địa chỉ giao hàng và cấu hình cổng thanh toán; tự động gom nhóm giỏ theo Seller và tính phí ship (miễn phí khi $\ge 1.000.000\text{đ}$, ngược lại $30.000\text{đ}$).
-      \item Sinh cố định 1 mã \tcode{Idempotency-Key} cho mỗi ý định đặt hàng.
-      \item Tích hợp \textbf{Demo Lab}: (1) Bắn 5 request song song kiểm thử Idempotency; (2) Flash Sale $N$ người mua tranh nhau 1 sản phẩm.
+      \item Tích hợp trực tiếp giỏ hàng Redis từ \tcode{CartContext} (\tcode{cart-service}, thay thế hoàn toàn \tcode{localStorage}), hiển thị cảnh báo \textit{Price Drift/Stock}, \textit{Save for Later} và \textit{Frequently Bought Together}; cho phép Guest xem giỏ rồi bấm \textit{Sign in \& merge cart}.
+      \item Tải độc lập SKU, sổ địa chỉ, voucher và cấu hình cổng thanh toán qua \tcode{Promise.allSettled} (tránh 1 service lỗi làm ẩn sổ địa chỉ); tự động gom nhóm giỏ theo Seller và tính phí ship (miễn phí khi $\ge 1.000.000\text{đ}$, ngược lại $30.000\text{đ}$).
+      \item Sinh cố định 1 mã \tcode{Idempotency-Key} bằng \tcode{crypto.randomUUID()} cho mỗi ý định đặt hàng và gọi \tcode{clearCart()} xóa giỏ Redis sau khi tạo đơn thành công.
     \end{itemize}
   \item \textbf{Trang \tcode{/orders} \& \tcode{/orders/[id]}:}
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
@@ -973,32 +1411,29 @@ Script khởi tạo tại \tcode{services/order-service/src/scripts/init-db.js}:
 
 \subsubsection{Sub-feature 5.1: Chống bán lố tồn kho khi Flash Sale (2-Tier Atomic Defense)}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Tầng 1 --- Redis Lua \tcode{multiReserve} ($<1\text{ms}$):} Kiểm tra idempotency lock \tcode{inv:res:lock:<resId>}, sau đó kiểm tra đủ tồn kho cho \textbf{toàn bộ SKU} trong đơn (\textit{All-or-Nothing}).
-  \item \textbf{Chặn ngay tại RAM:} Nếu bất kỳ SKU nào thiếu hàng, trả về ngay \tcode{OUT_OF_STOCK} mà không chạm NeonDB (499/500 request bị chặn ngay ở cửa).
-  \item \textbf{Trừ nguyên tử trên RAM:} Nếu tất cả đều đủ, thực hiện \tcode{DECRBY} toàn bộ SKU và đặt khóa lock trong cùng 1 Lua Script.
-  \item \textbf{Tầng 2 --- NeonDB Locking:}
+  \item \textbf{Tầng 1 --- Khóa \& Kiểm tra All-or-Nothing trên RAM ($<1\text{ms}$):} \textit{Tech stack:} \tcode{ioredis} (Upstash Redis Lua). Hàm \tcode{reserveStock()} gọi \tcode{redis.eval(MULTI_RESERVE_SCRIPT, n + 1, lockKey, ...stockKeys, ttl, ...qtys)}: Lua kiểm tra \tcode{redis.call('EXISTS', KEYS[1])} để tránh trừ lặp cùng \tcode{reservationId}, rồi duyệt từng SKU gọi \tcode{tonumber(redis.call('GET', KEYS[i]))} --- nếu bất kỳ SKU nào không đủ, trả ngay \tcode{OUT_OF_STOCK} mà không chạm NeonDB (chặn 499/500 request ngay tại RAM).
+  \item \textbf{Trừ kho nguyên tử trên RAM:} \textit{Tech stack:} \tcode{ioredis} (Lua). Khi toàn bộ SKU đủ tồn kho, trong cùng 1 lệnh \tcode{eval}, Lua chạy vòng lặp gọi \tcode{redis.call('DECRBY', KEYS[i], qty)} và \tcode{redis.call('SET', KEYS[1], '1', 'EX', 86400)} để giữ tồn kho tức thì.
+  \item \textbf{Tầng 2 --- Khóa nhất quán trên NeonDB:} \textit{Tech stack:} \tcode{pg} (PostgreSQL Transaction). Mở \tcode{withTransaction} (\tcode{pool.connect()} + \tcode{BEGIN}/\tcode{COMMIT}):
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
-      \item \textit{Optimistic Locking (mặc định):} \tcode{UPDATE inventory SET available_stock = available_stock - $1, reserved_stock = reserved_stock + $1, version = version + 1 WHERE sku_id = $2 AND version = $3 AND available_stock >= $1} (retry tối đa 4 lần với jitter 10--30ms).
-      \item \textit{Pessimistic Locking:} \tcode{SELECT ... FROM inventory WHERE sku_id = ANY($1) ORDER BY sku_id ASC FOR UPDATE} (thứ tự khóa cố định triệt tiêu Deadlock).
+      \item \textit{Optimistic Locking (mặc định):} Gọi \tcode{client.query('UPDATE inventory SET available_stock = available_stock - $1, reserved_stock = reserved_stock + $1, version = version + 1 WHERE sku_id = $2 AND version = $3 AND available_stock >= $1 RETURNING ...')} kiểm tra \tcode{rowCount === 1}; nếu đụng độ version thì retry tối đa 4 lần kèm \tcode{setTimeout} jitter \tcode{10--30ms}.
+      \item \textit{Pessimistic Locking:} Sắp xếp \tcode{skuIds} tăng dần rồi gọi \tcode{client.query('SELECT ... FROM inventory WHERE sku_id = ANY($1) ORDER BY sku_id ASC FOR UPDATE')} nhằm khóa theo thứ tự cố định triệt tiêu Deadlock.
     \end{itemize}
-  \item \textbf{Hoàn tác nếu DB lỗi:} Lập tức gọi Lua \tcode{multiRelease} trả lại số lượng đã trừ trên Redis.
+  \item \textbf{Bù trừ Redis nếu NeonDB thất bại:} \textit{Tech stack:} \tcode{ioredis} (Lua). Trong nhánh \tcode{catch}, lập tức gọi \tcode{redis.eval(MULTI_RELEASE_SCRIPT, ...)} chạy \tcode{INCRBY} trả lại chính xác số lượng vừa trừ trên RAM và xóa \tcode{lockKey}.
 \end{enumerate}
 
 \subsubsection{Sub-feature 5.2: Giữ hàng tạm thời 15 phút \& Tự động nhả kho (Dual-Trigger)}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item Khi giữ kho thành công, tạo bản ghi \tcode{stock_reservations} với \tcode{expires_at = NOW() + 15 phút} và thêm vào ZSET \tcode{inv:reservation:expiries}.
-  \item \textbf{Kênh 1 (RabbitMQ DLX):} Đẩy message có \tcode{expiration = 900000ms} vào queue chờ; hết 15 phút tự động đẩy sang \tcode{q.inventory.reservation.release}.
-  \item \textbf{Kênh 2 (Sweeper Worker):} \tcode{expiry.worker.js} quét ZSET mỗi 10s và quét NeonDB mỗi 60s để đảm bảo hoạt động cả khi không có RabbitMQ.
-  \item \textbf{Nhả kho Idempotent:} Chạy \tcode{UPDATE stock_reservations SET status = 'EXPIRED' WHERE id = $1 AND status = 'RESERVED'}; chỉ tiến trình cập nhật thành công mới cộng trả \tcode{available_stock} trên NeonDB và Redis (đúng 1 lần duy nhất).
+  \item \textbf{Lập lịch hết hạn kép khi giữ kho thành công:} \textit{Tech stack:} \tcode{pg}, \tcode{ioredis}, \tcode{amqplib}. Ghi bản ghi \tcode{stock_reservations} (\tcode{status = 'RESERVED'}, \tcode{expires_at = NOW() + 15m}) bằng \tcode{client.query('INSERT ...')}, đồng thời gọi \tcode{redis.zadd('inv:reservation:expiries', expiresAtMs, reservationId)} và gọi \tcode{channel.sendToQueue('q.inventory.reservation.wait', Buffer.from(JSON.stringify(payload)), { persistent: true, expiration: String(ttlSeconds * 1000) })}.
+  \item \textbf{Kênh 1 --- RabbitMQ TTL + Dead-Letter Exchange:} \textit{Tech stack:} \tcode{amqplib}. Queue chờ không có consumer nên sau đúng 15 phút RabbitMQ tự định tuyến message qua \tcode{x-dead-letter-exchange: 'x.inventory.dlx'} tới \tcode{q.inventory.reservation.release}; consumer đăng ký qua \tcode{channel.consume(...)} gọi \tcode{expireReservationById()} rồi gọi \tcode{channel.ack(msg)}.
+  \item \textbf{Kênh 2 --- Background Sweeper dự phòng:} \textit{Tech stack:} \tcode{ioredis}, \tcode{pg}, \tcode{Node.js} (\tcode{setInterval}). Worker \tcode{expiry.worker.js} chạy \tcode{setInterval(..., 10000)} gọi \tcode{redis.zrangebyscore('inv:reservation:expiries', 0, Date.now(), 'LIMIT', 0, 50)} và fallback \tcode{setInterval(..., 60000)} truy vấn NeonDB \tcode{WHERE status = 'RESERVED' AND expires_at <= NOW()}.
+  \item \textbf{Nhả kho Idempotent đúng 1 lần:} \textit{Tech stack:} \tcode{pg}, \tcode{ioredis}. Trong transaction chạy \tcode{UPDATE stock_reservations SET status = 'EXPIRED', released_at = NOW() WHERE id = $1 AND status = 'RESERVED' RETURNING id}; chỉ tiến trình có \tcode{rowCount === 1} mới cộng trả \tcode{available_stock} trên NeonDB, gọi Lua \tcode{multiRelease} trên Redis và \tcode{redis.zrem()} khỏi ZSET.
 \end{enumerate}
 
 \subsubsection{Sub-feature 5.3: Idempotency Key chống tạo đơn trùng lặp}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item Frontend gắn header \tcode{Idempotency-Key: <uuid>} vào \tcode{POST /api/orders/checkout}.
-  \item Backend tính \tcode{req_hash = sha256(normalizedBody)} và gọi Lua \tcode{claimIdempotencyKey} tại key \tcode{idem:order:<uid>:<key>}.
-  \item Nếu \textbf{chưa tồn tại}: đánh dấu \tcode{IN_PROGRESS} (TTL 120s) và cho chạy Saga.
-  \item Nếu đang \textbf{\code{IN\_PROGRESS}} (khách bấm đúp liên tục): trả ngay \tcode{409 IDEMPOTENCY_IN_PROGRESS}.
-  \item Nếu đã \textbf{\tcode{COMPLETED}}: kiểm tra \tcode{req_hash} (khác payload trả \tcode{422 IDEMPOTENCY_PAYLOAD_MISMATCH}; khớp payload trả lại nguyên vẹn response cũ kèm header \tcode{X-Idempotency-Replayed: true}).
+  \item \textbf{Sinh khóa cố định theo ý định mua ở Frontend:} \textit{Tech stack:} \tcode{Web Crypto API}, \tcode{React} (\tcode{useRef}), \tcode{Axios}. Trang \tcode{/checkout} dùng \tcode{crypto.randomUUID()} lưu trong \tcode{keyRef.current} gắn với chữ ký \tcode{JSON.stringify(payload)}, gửi lên qua header \tcode{Idempotency-Key} để mọi lần bấm đúp đều dùng cùng 1 UUID.
+  \item \textbf{Băm payload \& Chiếm khóa nguyên tử trên Redis:} \textit{Tech stack:} \tcode{node:crypto}, \tcode{ioredis} (Lua). Backend tính \tcode{reqHash = crypto.createHash('sha256').update(JSON.stringify(normalizedBody)).digest('hex')} rồi gọi \tcode{redis.eval(CLAIM_IDEM_SCRIPT, 1, idemKey, reqHash, 120)} thực thi nguyên tử \tcode{HGETALL} + \tcode{HSET status IN_PROGRESS req_hash <hash>} + \tcode{EXPIRE 120}.
+  \item \textbf{Xử lý 3 trạng thái phản hồi:} \textit{Tech stack:} \tcode{Express}, \tcode{ioredis}. (i) \textit{Mới:} chạy Saga, sau khi xong gọi \tcode{redis.hset(idemKey, 'status', 'COMPLETED', 'status_code', code, 'body', JSON.stringify(body))} và \tcode{redis.expire(idemKey, 86400)}; (ii) \tcode{IN_PROGRESS}: trả ngay \tcode{409 IDEMPOTENCY_IN_PROGRESS}; (iii) \tcode{COMPLETED}: so sánh \tcode{req_hash} (khác trả \tcode{422 IDEMPOTENCY_PAYLOAD_MISMATCH}; khớp thì gọi \tcode{res.setHeader('X-Idempotency-Replayed', 'true')} và trả nguyên response cũ).
 \end{enumerate}
 
 \subsubsection{Sub-feature 5.4: Saga Pattern \& Tách đơn hàng tự động theo Seller}
@@ -1032,12 +1467,12 @@ Script khởi tạo tại \tcode{services/order-service/src/scripts/init-db.js}:
 \end{figure}
 
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Bước 1 (\tcode{GetSkuSnapshots} \& Tách đơn):} Lấy giá chuẩn từ \tcode{inventory-service}, gom nhóm sản phẩm theo \tcode{seller_id}, mở transaction tạo 1 \tcode{orders} (\tcode{PENDING}) và $M$ \tcode{sub_orders} độc lập.
-  \item \textbf{Bước 2 (\code{RESERVE\_STOCK}):} Gọi gRPC \tcode{ReserveStock} giữ kho 15 phút; nếu hết hàng chuyển đơn sang \tcode{OUT_OF_STOCK}.
-  \item \textbf{Bước 3 (\code{RESERVE\_VOUCHERS}):} Giữ lượt voucher (Feature 7); nếu lỗi tự bù trừ nhả kho.
-  \item \textbf{Bước 4 (\code{INIT\_PAYMENT}):} Tạo phiên thanh toán (Mock/Stripe/VNPay) và chuyển đơn sang \tcode{AWAITING_PAYMENT}.
-  \item \textbf{Bước 5A (Happy Path):} Thanh toán thành công $\rightarrow$ gRPC \tcode{CommitReservation}, chốt voucher, chuyển \tcode{orders = PAID} và toàn bộ \tcode{sub_orders = CONFIRMED}, phát \tcode{order.paid}.
-  \item \textbf{Bước 5B (Compensate):} Thanh toán thất bại / hủy / quá 15 phút $\rightarrow$ gRPC \tcode{ReleaseReservation}, hoàn lượt voucher, chuyển đơn sang \tcode{PAYMENT_FAILED} / \tcode{EXPIRED} và ghi \tcode{order_saga_logs}.
+  \item \textbf{Bước 1 --- Lấy giá chuẩn \& Tách đơn theo Seller:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{pg}. Gọi gRPC \tcode{inventoryClient.GetSkuSnapshots({ sku_ids })} lấy giá và \tcode{seller_id} chuẩn; dùng \tcode{Map} gom các dòng hàng theo \tcode{seller_id}, rồi mở \tcode{withTransaction} chạy \tcode{INSERT INTO orders} (\tcode{PENDING}), $M$ lệnh \tcode{INSERT INTO sub_orders} và \tcode{INSERT INTO order_items} + ghi \tcode{order_saga_logs}.
+  \item \textbf{Bước 2 --- Giữ kho 15 phút (\tcode{RESERVE_STOCK}):} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{pg}. Gọi gRPC \tcode{ReserveStock({ order_id, user_id, items, ttl_seconds: 900 })}; nếu \tcode{res.success === false} (hết hàng), gọi \tcode{UPDATE orders SET status = 'OUT_OF_STOCK'} và dừng Saga sạch sẽ.
+  \item \textbf{Bước 3 --- Giữ lượt Voucher (\tcode{RESERVE_VOUCHERS}):} \textit{Tech stack:} \tcode{ioredis}, \tcode{pg}. Chạy giữ lượt voucher 2 tầng (Feature 7); nếu lỗi, lập tức chạy bù trừ gọi gRPC \tcode{ReleaseReservation} nhả kho đã giữ ở Bước 2.
+  \item \textbf{Bước 4 --- Khởi tạo phiên thanh toán (\tcode{INIT_PAYMENT}):} \textit{Tech stack:} \tcode{Fetch API} (Stripe), \tcode{node:crypto} (VNPay \tcode{createHmac('sha512', secret)}), \tcode{pg}. Tạo URL thanh toán (Mock/Stripe Checkout/VNPay v2.1.0), lưu \tcode{payment_session_id}/\tcode{payment_url} và chuyển \tcode{orders.status = 'AWAITING_PAYMENT'}.
+  \item \textbf{Bước 5A --- Happy Path (\tcode{PAID}):} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{pg}, \tcode{amqplib}. Khi thanh toán xác nhận (webhook Stripe kiểm chứng \tcode{crypto.timingSafeEqual}, IPN VNPay hoặc Mock), gọi gRPC \tcode{CommitReservation}, chốt voucher (\tcode{APPLIED}), cập nhật \tcode{orders = 'PAID'} \& \tcode{sub_orders = 'CONFIRMED'} trong transaction và gọi \tcode{channel.publish('x.domain.events', 'order.paid', ...)}.
+  \item \textbf{Bước 5B --- Compensating Transaction:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{pg}, \tcode{ioredis}. Khi thanh toán lỗi, khách hủy hoặc hết hạn 15 phút, gọi gRPC \tcode{ReleaseReservation}, hoàn lượt voucher trên NeonDB \& Redis, chuyển đơn sang \tcode{PAYMENT_FAILED}/\tcode{EXPIRED}/\tcode{CANCELLED} và ghi vết \tcode{COMPENSATED} vào \tcode{order_saga_logs}.
 \end{enumerate}
 
 % ============================================================================
@@ -1274,12 +1709,14 @@ Tính năng thêm/cập nhật ảnh sản phẩm cho Seller tái sử dụng tr
   \tcode{POST} & \tcode{/api/inventory/seller/skus/:skuId/restock} & \tcode{seller}, \tcode{admin} & Nhập thêm hàng \& cập nhật ngưỡng \tcode{low_stock_threshold} \\
   \hline
   \tcode{PATCH} & \tcode{/api/inventory/seller/skus/:skuId/image} & \tcode{seller}, \tcode{admin} & Thêm, cập nhật hoặc xóa ảnh đại diện (\tcode{thumbnail_url}) của SKU \\
+  \hline
+  \tcode{DELETE} & \tcode{/api/inventory/seller/skus/:skuId} & \tcode{seller}, \tcode{admin} & Xóa sản phẩm SKU (chặn khi \tcode{reserved_stock > 0}, dọn Redis) \\
 \end{longtable}
 }
 
 \subsection{Frontend (Next.js App Router)}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Trang chủ Storefront \tcode{/} (\tcode{app/page.jsx}):} Hiển thị lưới 36 sản phẩm (Apple, Chocolate, Drinks, Electronics) kèm khung ảnh \tcode{thumbnail_url} tỷ lệ \tcode{4:3} bo tròn Liquid Glass (có hiệu ứng phóng nhẹ khi hover và icon dự phòng nếu SKU chưa có ảnh), bộ lọc danh mục, tìm kiếm trực tiếp và nút \textit{Add to cart}.
+  \item \textbf{Trang chủ Storefront \tcode{/} (\tcode{app/page.jsx}):} Hiển thị lưới 44 sản phẩm đồng nhất (Apple, Laptops \& Phụ kiện, Chocolate, Drinks, Electronics) kèm khung ảnh \tcode{thumbnail_url} tỷ lệ \tcode{4:3} bo tròn Liquid Glass, tích hợp trực tiếp \tcode{search-service} (Autocomplete 200ms, Trending 24h, Fuzzy Search, Dynamic Facets) và nút \textit{Add to cart} nối thẳng vào \tcode{CartContext} (hỗ trợ cả Guest).
   \item \textbf{Trang sản phẩm \tcode{/products/[spuId]}:}
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
       \item \tcode{ReviewsSection.jsx}: Hiển thị điểm trung bình trọng số, điểm thô, số người đọc duy nhất (HLL), thanh biểu đồ 5$\star$--1$\star$ bấm lọc trực tiếp, form viết/sửa review có upload thẳng lên Cloudflare R2 (tối đa 5MB), nút \textit{Helpful} và form phản hồi của Seller.
@@ -1290,7 +1727,7 @@ Tính năng thêm/cập nhật ảnh sản phẩm cho Seller tái sử dụng tr
       \item Hiển thị 6 thẻ KPI (doanh thu 14 ngày, tổng doanh thu, chờ xử lý, đang giao, đã giao, sắp hết kho).
       \item \tcode{RevenueChart.jsx}: Biểu đồ cột doanh thu theo ngày bằng Pure CSS kèm tooltip.
       \item \tcode{PackagesPanel.jsx}: Tab lọc trạng thái, \tcode{SubOrderStepper}, nút chuyển bước theo State Machine và nút demo \textit{``Try skipping to Delivered''}.
-      \item \tcode{StockPanel.jsx}: Lọc \textit{Low stock only}, huy hiệu cảnh báo đỏ, form \tcode{+ Restock} tại chỗ và trình quản lý ảnh sản phẩm (\textit{dán URL hoặc tải ảnh trực tiếp từ thiết bị có nén Canvas}).
+      \item \tcode{StockPanel.jsx}: Lọc \textit{Low stock only}, huy hiệu cảnh báo đỏ, form \tcode{+ Restock} tại chỗ, trình quản lý ảnh sản phẩm (\textit{dán URL hoặc tải ảnh từ thiết bị có nén Canvas}) và nút \textbf{Delete} xóa SKU kèm hộp thoại xác nhận; ngoài ra trang \tcode{/seller} có thẻ liên kết trực tiếp tới \tcode{/catalog/manage} (Feature 2).
     \end{itemize}
 \end{enumerate}
 
@@ -1298,9 +1735,9 @@ Tính năng thêm/cập nhật ảnh sản phẩm cho Seller tái sử dụng tr
 
 \subsubsection{Sub-feature 6.1: Xác thực ``Verified Purchase'' 2 tầng \& Điểm sao có trọng số}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Tầng 1 (Tra cứu cục bộ $<1\text{ms}$):} Kiểm tra collection \tcode{verified_purchases} (đồng bộ tự động khi \tcode{order-service} phát sự kiện \tcode{order.delivered}).
-  \item \textbf{Tầng 2 (Fallback gRPC 100\% chính xác):} Nếu chưa có bản ghi cục bộ, gọi gRPC \tcode{OrderService.CheckVerifiedPurchase} sang \tcode{order-service} và ghi ngược (\textit{write-through backfill}) về MongoDB.
-  \item \textbf{Tính điểm trọng số:} Gán trọng số $w_i = 1.5$ cho đánh giá \textit{Verified Purchase} ($w_i = 1.0$ nếu chưa xác thực), tính toán qua MongoDB Aggregation và cache 10 phút trên Redis:
+  \item \textbf{Tầng 1 --- Tra cứu cục bộ trên MongoDB ($<1\text{ms}$):} \textit{Tech stack:} \tcode{mongodb}, \tcode{amqplib}. Khi \tcode{order-service} chuyển Sub-Order sang \tcode{DELIVERED}, sự kiện \tcode{order.delivered} được consumer \tcode{review.messaging.js} nhận và upsert vào collection \tcode{verified_purchases}. Khi khách gửi review, backend gọi \tcode{db.collection('verified_purchases').findOne({ user_id, spu_id }, { sort: { delivered_at: -1 } })} để kiểm tra tức thì.
+  \item \textbf{Tầng 2 --- Fallback gRPC \& Write-Through Backfill:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{mongodb}. Nếu chưa thấy bản ghi cục bộ (do mất gói RabbitMQ hoặc chạy không có MQ), gọi gRPC \tcode{orderClient.CheckVerifiedPurchase({ user_id, spu_id })} tới \tcode{order-service:50055}; khi hợp lệ, lập tức gọi \tcode{updateOne({ user_id, spu_id, sku_id }, { $set: ... }, { upsert: true })} để ghi ngược về MongoDB cho các lần sau.
+  \item \textbf{Tính điểm trung bình trọng số \& Cache 10 phút:} \textit{Tech stack:} \tcode{mongodb}, \tcode{ioredis}. Gán \tcode{weight = 1.5} cho đánh giá \textit{Verified Purchase} (\tcode{1.0} nếu không), chạy \tcode{db.collection('reviews').aggregate([{ $match: { spu_id } }, { $group: { _id: '$rating', count: { $sum: 1 }, weightedSum: { $sum: { $multiply: ['$rating', '$weight'] } }, weightSum: { $sum: '$weight' } } }])}, ghi kết quả vào \tcode{product_rating_stats} bằng \tcode{replaceOne(..., { upsert: true })} và lưu cache bằng \tcode{redis.set('review:stats:' + spuId, JSON.stringify(stats), 'EX', 600)}:
   \[
     \text{Weighted Average} = \text{round}\!\left(\frac{\sum_{i=1}^{N} r_i \cdot w_i}{\sum_{i=1}^{N} w_i},\, 2\right),
     \qquad
@@ -1310,9 +1747,9 @@ Tính năng thêm/cập nhật ảnh sản phẩm cho Seller tái sử dụng tr
 
 \subsubsection{Sub-feature 6.2: Bầu chọn ``Helpful'', Đếm lượt đọc HyperLogLog \& Q\&A}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Bình chọn chống trùng (Redis Lua \tcode{toggleHelpful}):} Kiểm tra \tcode{SISMEMBER} trên \tcode{review:helpful:<reviewId>} (hoặc \tcode{qa:upvote:<qId>}); nếu đã chọn thì \tcode{SREM}, ngược lại \tcode{SADD} và trả ngay \tcode{SCARD} đồng bộ về MongoDB.
-  \item \textbf{Đếm lượt đọc duy nhất (HyperLogLog):} Gọi \tcode{PFADD review:views:hll:<spuId> <userIdOrIp>} và \tcode{PFCOUNT} với bộ nhớ tối đa chỉ \tcode{12KB} RAM.
-  \item \textbf{Giới hạn câu trả lời Q\&A nguyên tử:} Khi thêm câu trả lời, dùng điều kiện MongoDB \tcode{{ 'answers.49': { $exists: false } }} để khóa cứng tối đa 50 câu trả lời/câu hỏi không bị race condition.
+  \item \textbf{Bình chọn chống trùng nguyên tử:} \textit{Tech stack:} \tcode{ioredis} (Lua), \tcode{mongodb}. Khi gọi \tcode{POST /helpful} (hoặc \tcode{/upvote}), backend gọi \tcode{redis.eval(TOGGLE_HELPFUL_SCRIPT, 1, key, userId)} chạy \tcode{SISMEMBER} $\rightarrow$ \tcode{SREM}/\tcode{SADD} $\rightarrow$ \tcode{SCARD} trong 1 bước nguyên tử, rồi gọi \tcode{db.collection('reviews').updateOne({ _id }, { $set: { helpful_count: count } })} để đồng bộ xuống MongoDB phục vụ sắp xếp.
+  \item \textbf{Đếm người đọc duy nhất bằng HyperLogLog:} \textit{Tech stack:} \tcode{ioredis}. Mỗi khi mở danh sách review sản phẩm, gọi \tcode{redis.pfadd('review:views:hll:' + spuId, userId || req.ip)} và \tcode{redis.pfcount(...)} để ước lượng số người đọc duy nhất (sai số $\sim 0.81\%$) với bộ nhớ cố định tối đa \tcode{12KB} RAM dù có hàng triệu lượt xem.
+  \item \textbf{Giới hạn 50 câu trả lời Q\&A không bị Race Condition:} \textit{Tech stack:} \tcode{mongodb}. Khi thêm câu trả lời, chạy \tcode{db.collection('product_questions').updateOne({ _id, 'answers.49': { $exists: false } }, { $push: { answers: answerDoc } })}; nếu \tcode{matchedCount === 0}, chứng tỏ đã chạm trần 50 câu trả lời và trả \tcode{400} mà không cần đọc-kiểm-tra-ghi tách rời.
 \end{enumerate}
 
 \subsubsection{Sub-feature 6.3: Seller Central, Low Stock Alert \& State Machine Vận đơn}
@@ -1342,18 +1779,24 @@ Tính năng thêm/cập nhật ảnh sản phẩm cho Seller tái sử dụng tr
 \end{figure}
 
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Cảnh báo sắp hết kho:} Khi \tcode{available_stock <= low_stock_threshold}, \tcode{inventory-service} phát sự kiện \tcode{inventory.low_stock} và gắn cờ trên Seller Central.
-  \item \textbf{Chặn nhảy cóc / lùi trạng thái:} Mọi chuyển đổi ngoài bảng \tcode{SELLER_TRANSITIONS} đều bị từ chối với \tcode{400 INVALID_STATE_TRANSITION}.
-  \item \textbf{Ràng buộc theo bước:} \tcode{PACKING} $\rightarrow$ \tcode{SHIPPING} bắt buộc có \tcode{carrier} và \tcode{tracking_number}; \tcode{CONFIRMED} $\rightarrow$ \tcode{CANCELLED} bắt buộc có \tcode{note} $\ge 3$ ký tự, tự gọi gRPC \tcode{ReturnStock} và \tcode{refundPayment}.
-  \item \textbf{Đồng bộ Parent Order:} Khi mọi Sub-Order đều đạt \tcode{DELIVERED}, \tcode{deriveParentStatus} tự động chuyển Parent Order sang \tcode{COMPLETED}.
+  \item \textbf{Cảnh báo sắp hết kho (\textit{Low Stock Alert}):} \textit{Tech stack:} \tcode{pg}, \tcode{amqplib}. Sau mỗi giao dịch trừ kho, \tcode{inventory-service} đối chiếu \tcode{available_stock <= low_stock_threshold}; nếu đúng, gọi \tcode{channel.publish('x.domain.events', 'inventory.low_stock', ...)} (hoặc HTTP nội bộ dự phòng) tới \tcode{notification-service} để đẩy cảnh báo SSE cho Seller.
+  \item \textbf{Kiểm định chuyển trạng thái nghiêm ngặt:} \textit{Tech stack:} \tcode{pg}, \tcode{JavaScript Built-in} (\tcode{Map}/\tcode{Set}). Trong \tcode{withTransaction}, khóa dòng gói hàng bằng \tcode{SELECT ... FROM sub_orders WHERE id = $1 FOR UPDATE}, đối chiếu \tcode{SELLER_TRANSITIONS[current].includes(nextStatus)} --- mọi bước nhảy cóc/lùi đều bị từ chối \tcode{400 INVALID_STATE_TRANSITION}.
+  \item \textbf{Ràng buộc nghiệp vụ \& Hoàn kho/Hoàn tiền khi Seller hủy:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{pg}. Nhánh \tcode{PACKING -> SHIPPING} bắt buộc có \tcode{carrier} và \tcode{tracking_number}; nhánh \tcode{CONFIRMED -> CANCELLED} bắt buộc \tcode{note.length >= 3}, tự gọi gRPC \tcode{inventoryClient.ReturnStock(...)} và \tcode{refundPayment(...)}; mọi chuyển đổi đều ghi vào \tcode{sub_order_status_history}.
+  \item \textbf{Tự động đồng bộ trạng thái Parent Order:} \textit{Tech stack:} \tcode{pg}, \tcode{amqplib}. Gọi \tcode{deriveParentStatus(allSubOrders)} cập nhật \tcode{orders.status = 'COMPLETED'} khi toàn bộ Sub-Order đạt \tcode{DELIVERED}, đồng thời phát sự kiện \tcode{order.delivered} và \tcode{order.sub_order.status_changed}.
 \end{enumerate}
 
 \subsubsection{Sub-feature 6.4: Quản lý \& Cập nhật Hình ảnh Sản phẩm cho Seller}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Hỗ trợ 2 nguồn ảnh linh hoạt tại Frontend (\tcode{StockPanel.jsx}):} Trong Seller Central (\tcode{/seller}), mỗi dòng SKU hiển thị ảnh thu nhỏ hiện tại cùng nút \textit{Photo} mở bảng chỉnh sửa trực tiếp hỗ trợ: (i) dán đường dẫn ảnh \tcode{http://} hoặc \tcode{https://}, hoặc (ii) chọn file ảnh trực tiếp từ thiết bị (\tcode{<input type="file" accept="image/*">}).
-  \item \textbf{Nén và chuẩn hóa ảnh phía Client bằng HTML5 Canvas:} Khi Seller chọn file từ máy, hàm \tcode{compressImageFile} đọc ảnh qua \tcode{FileReader}, tự động thu phóng giữ nguyên tỷ lệ khung hình về cạnh lớn nhất \tcode{640px} và mã hóa lại thành chuỗi \tcode{data:image/jpeg;base64,...} chất lượng \tcode{0.82}, giúp giảm dung lượng xuống dưới \tcode{450KB} và hiển thị xem trước tức thì.
-  \item \textbf{Xác thực quyền sở hữu \& Kiểm định dữ liệu tại \tcode{inventory-service}:} Endpoint \tcode{PATCH /api/inventory/seller/skus/:skuId/image} đi qua chuỗi middleware \tcode{verifyAccessToken} và \tcode{requireRole('seller', 'admin')}. Hàm \tcode{updateSkuImage} kiểm tra định dạng URL hợp lệ (tối đa \tcode{2048} ký tự) hoặc chuỗi Data URI ảnh hợp lệ (tối đa \tcode{650\,000} ký tự), đồng thời đối chiếu \tcode{inventory.seller_id === req.user.userId} (trừ vai trò \tcode{admin}) để ngăn Seller sửa ảnh sản phẩm của Shop khác (\tcode{403 FORBIDDEN}).
-  \item \textbf{Lưu trữ nguyên tử \& Phản ánh toàn hệ thống:} Sau khi kiểm định hợp lệ, \tcode{inventory-service} cập nhật cột \tcode{thumbnail_url} cùng \tcode{updated_at = NOW()} trong bảng \tcode{inventory} trên NeonDB (truyền chuỗi rỗng sẽ gỡ ảnh về \tcode{NULL}). Ảnh mới lập tức được phục vụ qua \tcode{GET /api/inventory/skus} cho trang chủ Storefront (\tcode{/}), trang chi tiết sản phẩm (\tcode{/products/[spuId]}) và Seller Central.
+  \item \textbf{Nén và chuẩn hóa ảnh phía Client bằng HTML5 Canvas:} \textit{Tech stack:} \tcode{Browser FileReader API}, \tcode{HTML5 Canvas} (\tcode{canvas.getContext('2d')}, \tcode{canvas.toDataURL()}). Khi Seller chọn tệp từ \tcode{<input type="file" accept="image/*">}, \tcode{StockPanel.jsx} đọc bằng \tcode{FileReader.readAsDataURL()}, vẽ lên \tcode{HTMLCanvasElement} thu phóng giữ tỷ lệ cạnh lớn nhất \tcode{640px} rồi xuất \tcode{canvas.toDataURL('image/jpeg', 0.82)} giúp giảm dung lượng xuống dưới \tcode{450KB}.
+  \item \textbf{Kiểm định URL/Data URI \& Quyền sở hữu tại \tcode{inventory-service}:} \textit{Tech stack:} \tcode{Express}, \tcode{URL API}, \tcode{pg}. Express cấu hình \tcode{express.json({ limit: '2mb' })}; hàm \tcode{updateSkuImage()} kiểm tra chuỗi qua \tcode{DATA_IMAGE_RE.test(raw)} ($\le 650\,000$ ký tự) hoặc \tcode{new URL(raw)} ($\le 2048$ ký tự, giao thức \tcode{http:}/\tcode{https:}), sau đó chạy \tcode{pool.query('SELECT sku_id, seller_id FROM inventory WHERE sku_id = $1')} đối chiếu \tcode{seller_id === userId} (trừ \tcode{admin}).
+  \item \textbf{Cập nhật nguyên tử \& Phản ánh toàn hệ thống:} \textit{Tech stack:} \tcode{pg}. Chạy \tcode{UPDATE inventory SET thumbnail_url = $1, updated_at = NOW() WHERE sku_id = $2 RETURNING ...} (chuỗi rỗng đặt về \tcode{NULL}) để ảnh mới hiển thị ngay trên Home (\tcode{/}), chi tiết sản phẩm (\tcode{/products/[spuId]}) và Seller Central.
+\end{enumerate}
+
+\subsubsection{Sub-feature 6.5: Xóa sản phẩm an toàn cho Seller \& Admin}
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+  \item \textbf{Xác thực quyền sở hữu \& Chặn xóa khi có đơn đang giữ hàng:} \textit{Tech stack:} \tcode{Express}, \tcode{pg}. Khi gọi \tcode{DELETE /api/inventory/seller/skus/:skuId}, hàm \tcode{deleteSku()} truy vấn \tcode{SELECT sku_id, seller_id, reserved_stock FROM inventory WHERE sku_id = $1}; kiểm tra \tcode{isAdmin || seller_id === userId} (\tcode{403 FORBIDDEN}) và kiểm tra \tcode{reserved_stock === 0} (nếu $> 0$ trả \tcode{409 HAS_ACTIVE_RESERVATIONS} để không làm gãy phiên thanh toán 15 phút của khách).
+  \item \textbf{Xóa toàn vẹn dữ liệu trên NeonDB \& Dọn khóa Redis:} \textit{Tech stack:} \tcode{pg}, \tcode{ioredis}. Trong \tcode{withTransaction}, xóa tuần tự \tcode{inventory_ledger}, \tcode{stock_reservation_items} rồi \tcode{inventory} theo \tcode{sku_id} (bảo toàn ràng buộc khóa ngoại), sau đó gọi \tcode{redis.del('inv:stock:' + skuId)} dọn bản sao tồn kho trên RAM.
+  \item \textbf{Xóa đồng bộ trên Catalog cho Admin:} \textit{Tech stack:} \tcode{mongodb}, \tcode{ioredis}, \tcode{React}. Trên \tcode{/products} và \tcode{/catalog/[id]}, Admin bấm nút \textit{Delete Product} xác nhận qua \tcode{window.confirm()}, gọi \tcode{DELETE /api/catalog/products/:id} thực thi \tcode{Promise.all([offers.deleteMany, skus.deleteMany, products.deleteOne])} và \tcode{cache.invalidate(productId)}.
 \end{enumerate}
 
 % ============================================================================
@@ -1531,7 +1974,6 @@ Bổ sung cột \tcode{discount_amount NUMERIC(12,2) DEFAULT 0 CHECK (>= 0)} và
     \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
       \item Ô nhập mã thủ công + thẻ voucher khả dụng bấm 1 chạm kèm số lượt còn lại.
       \item Tự động gọi \tcode{POST /api/orders/vouchers/preview} cập nhật dòng \textit{Discount} mỗi khi giỏ hàng hoặc mã thay đổi.
-      \item Tích hợp \textbf{Demo Lab \#3 (Flash Coupon)} reset \tcode{FLASH50} về 1 lượt và bắn đồng thời $N$ đơn.
     \end{itemize}
   \item \textbf{\tcode{OrderView.jsx}:} Hiển thị huy hiệu các mã đã áp dụng và tiền giảm trên cả Parent Order và từng Sub-Order.
   \item \textbf{\tcode{VouchersPanel.jsx}:} Dùng chung tại \tcode{/seller} (Seller tạo mã Shop) và \tcode{/account} (Admin tạo mã Toàn sàn / Freeship), cho phép bật/tắt nhanh từng mã.
@@ -1541,19 +1983,19 @@ Bổ sung cột \tcode{discount_amount NUMERIC(12,2) DEFAULT 0 CHECK (>= 0)} và
 
 \subsubsection{Sub-feature 7.1: Cơ chế cộng dồn 2 tầng (Stackable) \& Phân bổ chiết khấu}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Giới hạn cộng dồn:} Mỗi đơn hàng áp tối đa \textbf{1 Platform Voucher} + tối đa \textbf{1 Seller Voucher cho mỗi Shop}.
-  \item \textbf{Bước 1 (Áp Seller Vouchers trước):} Tính chiết khấu trực tiếp lên \tcode{subtotal} (hoặc phí ship) của đúng Sub-Order thuộc Seller sở hữu mã.
-  \item \textbf{Bước 2 (Áp Platform Voucher sau):} Tính trên tổng tiền hàng còn lại (hoặc tổng phí ship còn lại đối với \tcode{FREE_SHIPPING}).
-  \item \textbf{Phân bổ tỷ lệ về Sub-Order:} Chia tiền giảm giá toàn sàn theo tỷ trọng \tcode{subtotal} của từng Sub-Order hợp lệ (phần dư làm tròn cộng vào Sub-Order cuối) để bảo toàn $\sum \text{sub\_order.total\_amount} = \text{order.total\_amount}$.
+  \item \textbf{Chuẩn hóa danh sách mã \& Kiểm tra giới hạn cộng dồn:} \textit{Tech stack:} \tcode{JavaScript Built-in} (\tcode{Set}, \tcode{Map}), \tcode{pg}. Chuẩn hóa mã bằng \tcode{code.trim().toUpperCase()}, khử trùng qua \tcode{new Set(codes)}, truy vấn \tcode{SELECT * FROM vouchers WHERE code = ANY($1)} và kiểm tra giới hạn: tối đa \textbf{1 Platform Voucher} và tối đa \textbf{1 Seller Voucher cho mỗi \tcode{seller_id}}.
+  \item \textbf{Bước 1 --- Áp Seller Vouchers trước:} \textit{Tech stack:} \tcode{JavaScript Built-in} (\tcode{Math.min}, \tcode{Math.round}). Với từng Sub-Order thuộc Seller sở hữu mã, kiểm tra \tcode{subtotal >= min_order_amount}, rồi tính chiết khấu trực tiếp theo \tcode{PERCENT} (chặn bởi \tcode{max_discount_amount}), \tcode{FIXED_AMOUNT} hoặc \tcode{FREE_SHIPPING}.
+  \item \textbf{Bước 2 --- Áp Platform Voucher \& Phân bổ tỷ lệ về Sub-Order:} \textit{Tech stack:} \tcode{JavaScript Built-in} (\tcode{Array.prototype.reduce}, \tcode{Math.floor}). Tính chiết khấu toàn sàn trên tổng tiền hàng còn lại (hoặc tổng phí ship còn lại), sau đó chia tỷ trọng theo \tcode{sub.subtotal / totalSubtotal} cho từng Sub-Order (phần dư làm tròn cộng vào Sub-Order cuối cùng) để đảm bảo $\sum \text{sub\_order.total\_amount} = \text{order.total\_amount}$.
 \end{enumerate}
 
 \subsubsection{Sub-feature 7.2: Chống dùng lố lượt Flash Coupon 2 tầng}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Tầng 1 (Redis Lua \tcode{claimVouchers}):} Lazy warm-up qua \tcode{SET ... NX}, kiểm tra All-or-Nothing toàn bộ mã trong đơn; nếu hết lượt trả ngay \tcode{409 VOUCHER_EXHAUSTED} tại RAM (fail-open xuống DB nếu Redis lỗi).
-  \item \textbf{Tầng 2 (NeonDB Transaction):} Khóa dòng \tcode{SELECT * FROM vouchers WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE}, kiểm tra lại hạn sử dụng và \tcode{per_user_limit} trong \tcode{voucher_redemptions}.
-  \item \textbf{Ghi nhận hoặc hoàn tác:} Tăng \tcode{reserved_count} và chèn \tcode{voucher_redemptions (RESERVED)}; nếu DB thất bại lập tức gọi Lua \tcode{releaseVouchers} hoàn lại lượt trên Redis.
+  \item \textbf{Tầng 1 --- Khởi tạo lười \& Chiếm lượt trên RAM:} \textit{Tech stack:} \tcode{ioredis} (Lua). Gọi \tcode{redis.set('voucher:rem:' + id, remaining, 'NX')} để lazy warm-up, sau đó gọi \tcode{redis.eval(CLAIM_VOUCHERS_SCRIPT, ...)} kiểm tra khóa idempotent \tcode{voucher:lock:<vid>:<orderId>} và đối chiếu All-or-Nothing toàn bộ mã trong đơn; nếu hết lượt trả ngay \tcode{409 VOUCHER_EXHAUSTED} mà không chạm NeonDB (\textit{Fail-Open} xuống DB nếu Redis lỗi).
+  \item \textbf{Tầng 2 --- Khóa bi quan \& Kiểm tra giới hạn mỗi người dùng:} \textit{Tech stack:} \tcode{pg}. Trong transaction, khóa theo thứ tự ID tăng dần bằng \tcode{client.query('SELECT * FROM vouchers WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE')} chống Deadlock, kiểm tra \tcode{starts_at <= NOW() <= expires_at} và đếm \tcode{SELECT COUNT(*) FROM voucher_redemptions WHERE voucher_id = $1 AND user_id = $2 AND status IN ('RESERVED','APPLIED')} so với \tcode{per_user_limit}.
+  \item \textbf{Ghi nhận hoặc hoàn tác Redis:} \textit{Tech stack:} \tcode{pg}, \tcode{ioredis} (Lua). Thực thi \tcode{UPDATE vouchers SET reserved_count = reserved_count + 1 WHERE id = $1 AND reserved_count + used_count < usage_limit} và \tcode{INSERT INTO voucher_redemptions (..., status = 'RESERVED')}; nếu DB thất bại lập tức gọi \tcode{redis.eval(RELEASE_VOUCHERS_SCRIPT, ...)} cộng trả lượt trên RAM.
 \end{enumerate}
 
+\begin{comment}
 % ============================================================================
 % SECTION 6: FEATURE 8 - RETURNS, REFUNDS & A-TO-Z GUARANTEE
 % ============================================================================
@@ -1698,15 +2140,15 @@ Bảng \tcode{return_requests} trong NeonDB (\tcode{services/order-service/src/s
 \end{figure}
 
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item Khóa dòng \tcode{sub_orders FOR UPDATE}, kiểm tra \tcode{status === 'DELIVERED'} (sai trả \tcode{409 NOT_DELIVERED}) và \tcode{elapsedMs <= 14 days} (quá hạn trả \tcode{409 RETURN_WINDOW_EXPIRED}).
-  \item Sinh mã \tcode{RMA-YYYYMMDD-<4hex>}, chốt \tcode{refund_amount = sub_order.total_amount} (đã trừ voucher) và tạo bản ghi \tcode{REQUESTED} (bắt lỗi \tcode{23505} nếu đã tồn tại).
-  \item Seller duyệt (\tcode{APPROVED}) $\rightarrow$ Khách cập nhật vận đơn (\tcode{SHIPPED_BACK}) $\rightarrow$ Seller xác nhận nhận hàng và hoàn tiền (\tcode{REFUNDED}).
+  \item \textbf{Khóa dòng \& Kiểm định cửa sổ 14 ngày:} \textit{Tech stack:} \tcode{pg}. Khi gọi \tcode{POST /api/orders/returns}, mở \tcode{withTransaction} khóa dòng bằng \tcode{client.query('SELECT * FROM sub_orders WHERE id = $1 FOR UPDATE')}; kiểm tra \tcode{status === 'DELIVERED'} (\tcode{409 NOT_DELIVERED}) và tính \tcode{Date.now() - new Date(delivered_at).getTime() <= 14 * 86400000} (quá hạn trả \tcode{409 RETURN_WINDOW_EXPIRED}).
+  \item \textbf{Sinh mã RMA \& Chống tạo trùng yêu cầu:} \textit{Tech stack:} \tcode{node:crypto}, \tcode{pg}. Gọi \tcode{crypto.randomBytes(2).toString('hex').toUpperCase()} sinh mã \tcode{RMA-YYYYMMDD-<4hex>}, chốt \tcode{refund_amount = sub_order.total_amount} (đã trừ voucher) rồi \tcode{INSERT INTO return_requests (..., status = 'REQUESTED')}; bắt mã lỗi \tcode{err.code === '23505'} từ unique index \tcode{uq_returns_one_per_sub_order} nếu đã tồn tại yêu cầu.
+  \item \textbf{Chuyển đổi trạng thái nghiêm ngặt:} \textit{Tech stack:} \tcode{pg}, \tcode{amqplib}. Mọi API (\tcode{decision}, \tcode{ship}, \tcode{receive}) đều khóa dòng \tcode{return_requests FOR UPDATE}, kiểm tra bảng \tcode{RETURN_TRANSITIONS[current].includes(next)} và phát sự kiện \tcode{return.*} tới \tcode{notification-service}.
 \end{enumerate}
 
 \subsubsection{Sub-feature 8.2: Hoàn kho gRPC \& Trọng tài A-to-Z Guarantee}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Nhánh hoàn hàng thường:} Seller chọn \tcode{restock_items = true} (hàng còn nguyên vẹn) sẽ gọi gRPC \tcode{ReturnStock} cộng lại kho; sau đó gọi \tcode{refundPayment} (\tcode{mock} hoàn tức thì, \tcode{stripe} gọi \tcode{POST /v1/refunds}, \tcode{vnpay} ghi \tcode{REFUND_PENDING}).
-  \item \textbf{Nhánh tranh chấp A-to-Z:} Nếu Seller từ chối (\tcode{REJECTED}), khách mở khiếu nại (\tcode{DISPUTED}); Admin phán quyết \tcode{refund_customer} (cưỡng chế hoàn tiền không nhập lại kho) hoặc \tcode{deny_claim} (\tcode{CLOSED_DENIED}), lưu \tcode{resolved_by} và \tcode{admin_note}.
+  \item \textbf{Nhánh hoàn hàng thường có hoàn kho Idempotent:} \textit{Tech stack:} \tcode{@grpc/grpc-js}, \tcode{pg}, \tcode{ioredis}, \tcode{Fetch API}. Khi Seller xác nhận nhận hàng kèm \tcode{restock_items = true}, \tcode{order-service} gọi gRPC \tcode{inventoryClient.ReturnStock({ sub_order_id, items })}; phía \tcode{inventory-service} khóa \tcode{inventory ORDER BY sku_id FOR UPDATE}, kiểm tra chống lặp trong \tcode{inventory_ledger}, cộng trả \tcode{available_stock} và chạy Lua \tcode{restockStock} trên Redis. Sau đó gọi \tcode{refundPayment()} (\tcode{mock} hoàn tức thì, \tcode{stripe} gọi \tcode{fetch('https://api.stripe.com/v1/refunds', ...)}, \tcode{vnpay} ghi \tcode{REFUND_PENDING}).
+  \item \textbf{Nhánh tranh chấp A-to-Z Guarantee:} \textit{Tech stack:} \tcode{pg}, \tcode{Express}. Khi bị Seller từ chối (\tcode{REJECTED}), khách gọi \tcode{POST /dispute} chuyển sang \tcode{DISPUTED}; Admin (qua \tcode{requireRole('admin')}) gọi \tcode{POST /admin/disputes/:id/resolve} khóa dòng \tcode{FOR UPDATE}: nếu chọn \tcode{refund_customer} sẽ cưỡng chế gọi \tcode{refundPayment()} (không nhập lại kho) và ghi \tcode{A_TO_Z_REFUND} vào \tcode{order_saga_logs}; nếu chọn \tcode{deny_claim} sẽ chốt \tcode{CLOSED_DENIED} kèm \tcode{resolved_by} và \tcode{admin_note}.
 \end{enumerate}
 
 % ============================================================================
@@ -1838,16 +2280,14 @@ Khởi tạo tại \tcode{services/notification-service/src/scripts/init-db.js} 
 
 \subsubsection{Sub-feature 9.1: Deduplication \& Đẩy thông báo SSE nguyên tử}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \tcode{createNotification} thực thi \tcode{INSERT INTO notifications ... ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING *}.
-  \item Nhờ Partial Unique Index, các sự kiện trùng lặp (VD: \tcode{low_stock:<skuId>:<YYYY-MM-DDTHH>} giới hạn 1 cảnh báo/giờ) bị loại ngay ở tầng DB.
-  \item Chỉ khi thực sự có dòng mới được chèn, hàm mới gọi \tcode{pushToUser(userId, 'notification', notif)} phát SSE tới tất cả tab đang mở.
+  \item \textbf{Chống gửi trùng ngay tại tầng cơ sở dữ liệu:} \textit{Tech stack:} \tcode{pg} (NeonDB PostgreSQL). Hàm \tcode{createNotification()} chạy \tcode{pool.query('INSERT INTO notifications (...) VALUES (...) ON CONFLICT (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING RETURNING *')}. Nhờ Partial Unique Index \tcode{uq_notifications_dedupe}, mọi sự kiện lặp lại (VD: \tcode{low_stock:<skuId>:<YYYY-MM-DDTHH>} giới hạn 1 cảnh báo/giờ) bị loại bỏ nguyên tử mà không cần đọc kiểm tra trước.
+  \item \textbf{Đẩy SSE đa tab theo thời gian thực:} \textit{Tech stack:} \tcode{Express} (\tcode{res.setHeader}, \tcode{res.flushHeaders}, \tcode{res.write}), \tcode{JavaScript Built-in} (\tcode{Map}, \tcode{Set}), \tcode{EventSource}. Khi \tcode{result.rowCount === 1}, gọi \tcode{pushToUser(userId, 'notification', notif)} duyệt \tcode{clients.get(userId)} (\tcode{Set<Response>}) gọi \tcode{res.write('event: notification\ndata: ' + JSON.stringify(notif) + '\n\n')} đẩy đồng thời tới mọi tab; phía Frontend, \tcode{new EventSource(...)} bắt qua \tcode{addEventListener('notification', ...)} cập nhật badge và toast \tcode{5.5s}.
 \end{enumerate}
 
 \subsubsection{Sub-feature 9.2: Cơ chế phát hiện \& Kích hoạt Back-in-Stock Alert}
 \begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Phát hiện chuyển biên tại \tcode{inventory-service}:} Trong cả \tcode{restockSku} và \tcode{releaseReservation}, kiểm tra điều kiện \tcode{available_stock - delta === 0 && available_stock > 0}.
-  \item \textbf{Phát sự kiện:} Ngay khi tồn kho tăng từ $0 \rightarrow >0$, phát sự kiện \tcode{inventory.back_in_stock} sang \tcode{notification-service}.
-  \item \textbf{Khớp nguyên tử \& Fan-out SSE:} Chạy câu lệnh cập nhật nguyên tử chuyển toàn bộ bản ghi \tcode{WAITING} sang \tcode{NOTIFIED} (chống gửi lặp) rồi fan-out thông báo \tcode{BACK_IN_STOCK} tức thì:
+  \item \textbf{Phát hiện chuyển biên tồn kho $0 \rightarrow >0$:} \textit{Tech stack:} \tcode{pg}, \tcode{amqplib} / \tcode{Fetch API}. Trong \tcode{restockSku()} và \tcode{releaseReservation()} của \tcode{inventory-service}, kiểm tra điều kiện biên \tcode{available_stock - delta === 0 && available_stock > 0}; khi thỏa mãn, phát sự kiện \tcode{inventory.back_in_stock} qua \tcode{channel.publish('x.domain.events', ...)} (hoặc \tcode{fetch('/internal/events', { signal: AbortSignal.timeout(2000) })}).
+  \item \textbf{Khớp nguyên tử danh sách chờ \& Fan-out SSE:} \textit{Tech stack:} \tcode{pg}, \tcode{Express} SSE Hub. \tcode{notification-service} chạy lệnh \tcode{UPDATE stock_watches SET status = 'NOTIFIED', notified_at = NOW() WHERE sku_id = $1 AND status = 'WAITING' RETURNING ...} để chỉ đánh thức đúng các bản ghi đang chờ 1 lần duy nhất, sau đó duyệt mảng \tcode{rows} gọi \tcode{createNotification()} + \tcode{pushToUser()} thông báo tức thì tới từng khách hàng:
 \end{enumerate}
 \begin{lstlisting}[language=SQL, caption={Cap nhat nguyen tu danh sach cho Back-in-Stock (notification.service.js)}]
 UPDATE stock_watches
@@ -1862,11 +2302,13 @@ RETURNING id, user_id, sku_id, spu_id, product_title, variant_label;
 \newpage
 \section{Kết luận}
 
-Qua 6 trọng yếu (Features 1, 5, 6, 7, 8 và 9), hệ thống Amazon Clone đã triển khai hoàn chỉnh một kiến trúc thương mại điện tử phân tán có độ tin cậy cao:
+Qua toàn bộ 9 phân hệ (Feature 1 đến Feature 9) trên 8 Microservices Backend và 1 Frontend Next.js App Router, hệ thống Amazon Clone đã triển khai hoàn chỉnh một kiến trúc thương mại điện tử phân tán có độ tin cậy cao:
 \begin{itemize}[leftmargin=1.4em, itemsep=2pt]
-  \item \textbf{Bảo mật \& Phiên hiện đại:} Dual-Token (RAM + \tcode{httpOnly} Cookie), Refresh Token Rotation nguyên tử với Reuse Detection, Sliding Window Rate Limiting kép và RBAC kiểm tra tươi từ DB.
-  \item \textbf{Kiểm soát đồng thời \& Giao dịch phân tán:} Phòng vệ 2 tầng (Redis Lua $<1\text{ms}$ + PostgreSQL Optimistic/Pessimistic Locking) cho cả Flash Sale lẫn Flash Coupon; Idempotency Key; Saga Orchestration với Compensating Transactions; và cơ chế giữ hàng 15 phút Dual-Trigger (RabbitMQ DLX + Background Sweeper).
-  \item \textbf{Tính toàn vẹn nghiệp vụ \& Trải nghiệm thời gian thực:} Hai State Machine nghiêm ngặt cho vận đơn Seller và quy trình Trả hàng/A-to-Z Guarantee; Polyglot Persistence (NeonDB + MongoDB Atlas + Upstash Redis + Cloudflare R2); và trung tâm thông báo thời gian thực qua SSE kết hợp Dual Event Ingestion.
+  \item \textbf{Bảo mật \& Phiên hiện đại (Feature 1):} Dual-Token (RAM + \tcode{httpOnly} Cookie), Refresh Token Rotation nguyên tử với Reuse Detection, Sliding Window Rate Limiting kép và RBAC kiểm tra tươi từ DB.
+  \item \textbf{Danh mục, Tìm kiếm \& Giỏ hàng Thông minh (Features 2, 3, 4):} Mô hình SPU/SKU Attribute Pattern, cây danh mục Materialized Paths, xếp hạng Buy Box, upload R2 Presigned URL, chống Cache Stampede bằng Redis Mutex Lock; tìm kiếm mờ Apache Lucene (Atlas Search), Dynamic Facets, Autocomplete 200ms, Trending 24h (ZSET), FBT; và giỏ hàng Redis hỗ trợ Guest-to-User Merge, Price Drift qua gRPC và Save for Later tích hợp trọn vẹn vào Home và Checkout.
+  \item \textbf{Kiểm soát đồng thời \& Giao dịch phân tán (Features 5, 7):} Phòng vệ 2 tầng (Redis Lua $<1\text{ms}$ + PostgreSQL Optimistic/Pessimistic Locking) cho cả Flash Sale lẫn Flash Coupon; Idempotency Key; Saga Orchestration với Compensating Transactions; và cơ chế giữ hàng 15 phút Dual-Trigger (RabbitMQ DLX + Background Sweeper).
+  \item \textbf{Tính toàn vẹn nghiệp vụ \& Trải nghiệm thời gian thực (Features 6, 8, 9):} Hai State Machine nghiêm ngặt cho vận đơn Seller và quy trình Trả hàng/A-to-Z Guarantee; quản trị ảnh \& xóa sản phẩm an toàn cho Seller/Admin; Polyglot Persistence (NeonDB + MongoDB Atlas + Upstash Redis + Cloudflare R2); và trung tâm thông báo thời gian thực qua SSE kết hợp Dual Event Ingestion.
 \end{itemize}
+\end{comment}
 
 \end{document}

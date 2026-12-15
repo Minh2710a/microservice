@@ -1,14 +1,17 @@
-# Chi Tiết Tech Stack, Built-in Attributes / Methods & Vị Trí Xuất Hiện (Features 1, 5, 6, 7, 8, 9)
+# Chi Tiết Tech Stack, Built-in Attributes / Methods & Vị Trí Xuất Hiện (Features 1–9)
 
-> Tài liệu này tổng hợp đầy đủ theo đúng mã nguồn thực tế của dự án cho 6 phân hệ (**1, 5, 6, 7, 8, 9**). Với mỗi phân hệ gồm 3 phần:
-> - **(2.1)** Toàn bộ **Tech Stack** mà phân hệ sử dụng (kèm phiên bản trong `package.json`).
-> - **(2.2)** Toàn bộ **Built-in Attributes** (~ object attributes), **Methods** (~ functions / hooks / constructors) của từng Tech Stack mà phân hệ sử dụng.
-> - **(2.3)** Toàn bộ **Vị trí xuất hiện** (đường dẫn file + chính xác từng số dòng `L...`).
+> Tài liệu này tổng hợp đầy đủ theo đúng mã nguồn thực tế của dự án cho toàn bộ 9 phân hệ (**Features 1, 2, 3, 4, 5, 6, 7, 8, 9**). Với mỗi phân hệ gồm 3 phần:
+> - **(X.1)** Toàn bộ **Tech Stack** mà phân hệ sử dụng (kèm phiên bản trong `package.json`).
+> - **(X.2)** Toàn bộ **Built-in Attributes** (~ object attributes), **Methods** (~ functions / hooks / constructors) của từng Tech Stack mà phân hệ sử dụng.
+> - **(X.3)** Toàn bộ **Vị trí xuất hiện** (đường dẫn file + chính xác từng số dòng `L...`).
 
 ---
 
 ## Mục Lục
 - [Feature 1: Phân hệ Auth, User & Bảo mật](#feature-1)
+- [Feature 2: Phân hệ Danh mục Sản phẩm (Catalog), Biến thể & Buy Box](#feature-2)
+- [Feature 3: Phân hệ Tìm kiếm Thông minh (Search), Facets & Gợi ý Sản phẩm](#feature-3)
+- [Feature 4: Phân hệ Giỏ hàng Thông minh (Cart), Guest Merge & Price Drift](#feature-4)
 - [Feature 5: Phân hệ Đặt hàng, Tồn kho & Thanh toán](#feature-5)
 - [Feature 6: Phân hệ Đánh giá, Hỏi đáp (Q&A) & Seller Central Dashboard](#feature-6)
 - [Feature 7: Hệ thống Mã giảm giá, Voucher & Flash Coupon](#feature-7)
@@ -175,6 +178,423 @@
 
 ---
 
+<a id="feature-2"></a>
+## Feature 2: Phân hệ Danh mục Sản phẩm (Catalog), Biến thể & Buy Box
+
+- **Phạm vi mã nguồn:** `catalog-service` (`:4002`) + Frontend Catalog (`/products`, `/catalog/[id]`, `/catalog/manage`, `frontend/src/lib/catalog.js`)
+- **Chức năng chính:** Lưu trữ SPU / SKU / Seller Offers & Category Attribute Schema trên MongoDB Atlas (`amazon_catalog`), Validation nghiêm ngặt bằng Zod, thuật toán xếp hạng Buy Box (giá + phí ship + uy tín seller), Cache-Aside kết hợp Redis Distributed Lease Lock + Lua Stampede Protection, Upload ảnh sản phẩm qua Cloudflare R2 Presigned URL + `HeadObject` verify, và Quản lý / Xóa sản phẩm Cascade cho Seller/Admin.
+
+### 2.1. Danh sách Tech Stack sử dụng
+
+| # | Tech Stack | Package / Phiên bản | Số lượng Attribute / Method sử dụng |
+| :---: | :--- | :--- | :---: |
+| 1 | **Express.js** | `express ^4.21.2` | 18 |
+| 2 | **Express Middleware Libraries (cors, express-rate-limit)** | `cors ^2.8.5`, `express-rate-limit ^7.5.0`, `dotenv ^16.4.7` | 2 |
+| 3 | **Zod Schema Validation (zod)** | `zod ^3.24.0` | 13 |
+| 4 | **MongoDB Atlas (mongodb Node.js driver)** | `mongodb ^6.20.0` (MongoDB Atlas) | 21 |
+| 5 | **Upstash Redis (ioredis & Redis Lua)** | `ioredis ^5.4.2` (Upstash Redis + Server-side Lua Scripts) | 9 |
+| 6 | **Cloudflare R2 (@aws-sdk/client-s3 & @aws-sdk/s3-request-presigner)** | `@aws-sdk/client-s3 ^3.900.0`, `@aws-sdk/s3-request-presigner ^3.900.0` | 6 |
+| 7 | **Authentication & Cryptography (jsonwebtoken)** | `jsonwebtoken ^9.0.2` | 1 |
+| 8 | **Node.js & Web Platform Built-ins (crypto, fetch, AbortController, URLSearchParams, window.confirm)** | Node.js 20+ & Browser Web APIs | 8 |
+| 9 | **Next.js 16 (App Router, Navigation)** | `next 16.4.3` | 4 |
+| 10 | **React 19** | `react 19.3.0`, `react-dom 19.3.0` | 2 |
+| 11 | **Axios HTTP Client** | `axios ^1.20.0` | 1 |
+
+### 2.2 & 2.3. Built-in Attributes, Methods & Tất cả vị trí xuất hiện
+
+#### Express.js
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `express()` | Method | `services/catalog-service/src/app.js` (L7) |
+| `express.json()` | Method | `services/catalog-service/src/app.js` (L26) |
+| `app.set()` | Method | `services/catalog-service/src/app.js` (L10) |
+| `app.use()` | Method | `services/catalog-service/src/app.js` (L17, L26, L32-L34) |
+| `app.get()` | Method | `services/catalog-service/src/app.js` (L27) |
+| `app.listen()` | Method | `services/catalog-service/src/index.js` (L12) |
+| `Router()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L10) |
+| `router.get()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L19, L23, L42, L69) |
+| `router.post()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L32, L59, L113, L144, L147) |
+| `router.put()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L123, L131) |
+| `router.patch()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L90) |
+| `router.delete()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L102) |
+| `req.body` | Attribute | `services/catalog-service/src/routes/catalog.routes.js` (L33, L60, L92, L115, L125, L133, L145, L148) |
+| `req.params` | Attribute | `services/catalog-service/src/routes/catalog.routes.js` (L70, L91, L103, L114, L124, L132, L145, L148) |
+| `req.query` | Attribute | `services/catalog-service/src/routes/catalog.routes.js` (L24, L47) |
+| `req.headers` | Attribute | `services/catalog-service/src/middleware/http.js` (L9) |
+| `res.status()` | Method | `services/catalog-service/src/app.js` (L28, L33)<br>`services/catalog-service/src/middleware/http.js` (L23-L24, L27)<br>`services/catalog-service/src/routes/catalog.routes.js` (L40, L67, L120) |
+| `res.json()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L21, L30, L57, L88, L100, L111, L129, L142, L145, L148) |
+
+#### Express Middleware Libraries (cors, express-rate-limit)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `cors()` | Method | `services/catalog-service/src/app.js` (L18) |
+| `rateLimit()` | Method | `services/catalog-service/src/app.js` (L31) |
+
+#### Zod Schema Validation (zod)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `z.object()` | Method | `services/catalog-service/src/config/env.js` (L3)<br>`services/catalog-service/src/services/validation.js` (L7, L9, L11, L13-L14, L17, L20, L22-L23, L51) |
+| `z.string()` | Method | `services/catalog-service/src/config/env.js` (L5-L9, L12-L14)<br>`services/catalog-service/src/services/validation.js` (L3-L6, L9, L12, L18-L19, L22) |
+| `z.number()` | Method | `services/catalog-service/src/services/validation.js` (L6, L22, L24-L25, L51) |
+| `z.boolean()` | Method | `services/catalog-service/src/services/validation.js` (L6, L9, L22, L25) |
+| `z.array()` | Method | `services/catalog-service/src/services/validation.js` (L9, L13-L14, L20) |
+| `z.enum()` | Method | `services/catalog-service/src/config/env.js` (L10)<br>`services/catalog-service/src/services/validation.js` (L9, L15) |
+| `z.literal()` | Method | `services/catalog-service/src/config/env.js` (L14) |
+| `z.union()` | Method | `services/catalog-service/src/config/env.js` (L14)<br>`services/catalog-service/src/services/validation.js` (L6, L54) |
+| `z.record()` | Method | `services/catalog-service/src/services/validation.js` (L54) |
+| `z.coerce.number()` | Method | `services/catalog-service/src/config/env.js` (L4, L11) |
+| `schema.parse()` | Method | `services/catalog-service/src/config/env.js` (L15)<br>`services/catalog-service/src/services/validation.js` (L50, L54) |
+| `schema.strict()` | Method | `services/catalog-service/src/services/validation.js` (L9-L10, L13-L14, L16, L20-L22, L26, L51) |
+| `schema.refine()` | Method | `services/catalog-service/src/services/validation.js` (L52-L53) |
+
+#### MongoDB Atlas (mongodb Node.js driver)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `new MongoClient()` | Constructor | `services/catalog-service/src/config/db.js` (L4) |
+| `mongoClient.connect()` | Method | `services/catalog-service/src/config/db.js` (L14) |
+| `mongoClient.close()` | Method | `services/catalog-service/src/index.js` (L17, L24)<br>`services/catalog-service/src/scripts/seed.js` (L706) |
+| `mongoClient.db()` | Method | `services/catalog-service/src/config/db.js` (L18) |
+| `db.command()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L20) |
+| `db.collection()` | Method | `services/catalog-service/src/config/db.js` (L20-L30)<br>`services/catalog-service/src/routes/catalog.routes.js` (L15, L30, L39, L55, L66, L72, L98, L106-L108, L118, L126-L127, L138)<br>`services/catalog-service/src/services/media.js` (L20, L28, L34, L44, L48)<br>`services/catalog-service/src/scripts/seed.js` (L689-L690, L694) |
+| `collection.createIndex()` | Method | `services/catalog-service/src/config/db.js` (L20-L30) |
+| `collection.find()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L30, L55) |
+| `collection.findOne()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L15)<br>`services/catalog-service/src/services/media.js` (L20, L34) |
+| `collection.insertOne()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L39, L66, L118)<br>`services/catalog-service/src/services/media.js` (L28) |
+| `collection.updateOne()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L98, L126, L138)<br>`services/catalog-service/src/services/media.js` (L48)<br>`services/catalog-service/src/scripts/seed.js` (L694) |
+| `collection.deleteOne()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L108)<br>`services/catalog-service/src/services/media.js` (L44) |
+| `collection.deleteMany()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L106-L107)<br>`services/catalog-service/src/scripts/seed.js` (L689-L690) |
+| `collection.distinct()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L127) |
+| `collection.aggregate()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L72) |
+| `cursor.sort()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L30, L56) |
+| `cursor.skip()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L56) |
+| `cursor.limit()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L30, L56) |
+| `cursor.project()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L55) |
+| `cursor.maxTimeMS()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L30, L56) |
+| `cursor.toArray()` | Method | `services/catalog-service/src/routes/catalog.routes.js` (L30, L56, L80) |
+
+#### Upstash Redis (ioredis & Redis Lua)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `new Redis()` | Constructor | `services/catalog-service/src/config/db.js` (L8) |
+| `redis.connect()` | Method | `services/catalog-service/src/config/db.js` (L15) |
+| `redis.on()` | Method | `services/catalog-service/src/config/db.js` (L12) |
+| `redis.ping()` | Method | `services/catalog-service/src/config/db.js` (L16)<br>`services/catalog-service/src/routes/catalog.routes.js` (L20) |
+| `redis.quit()` | Method | `services/catalog-service/src/index.js` (L17, L24)<br>`services/catalog-service/src/scripts/seed.js` (L706) |
+| `redis.get()` | Method | `services/catalog-service/src/services/cache.js` (L17, L24) |
+| `redis.set()` | Method | `services/catalog-service/src/services/cache.js` (L20) |
+| `redis.eval()` | Method | `services/catalog-service/src/services/cache.js` (L28, L34, L41) |
+| `Lua redis.call()` | Method | `services/catalog-service/src/services/cache.js` (L3-L6) |
+| ↳ `redis.call('GET', ...)` | Lua Redis Command | `services/catalog-service/src/services/cache.js` (L3, L5) |
+| ↳ `redis.call('SET', ...)` | Lua Redis Command | `services/catalog-service/src/services/cache.js` (L4) |
+| ↳ `redis.call('DEL', ...)` | Lua Redis Command | `services/catalog-service/src/services/cache.js` (L4-L6) |
+
+#### Cloudflare R2 (@aws-sdk/client-s3 & @aws-sdk/s3-request-presigner)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `new S3Client()` | Constructor | `services/catalog-service/src/services/media.js` (L10) |
+| `new PutObjectCommand()` | Constructor | `services/catalog-service/src/services/media.js` (L23) |
+| `new HeadObjectCommand()` | Constructor | `services/catalog-service/src/services/media.js` (L37) |
+| `new DeleteObjectCommand()` | Constructor | `services/catalog-service/src/services/media.js` (L43) |
+| `s3.send()` | Method | `services/catalog-service/src/services/media.js` (L37, L43) |
+| `getSignedUrl()` | Method | `services/catalog-service/src/services/media.js` (L23) |
+
+#### Authentication & Cryptography (jsonwebtoken)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `jwt.verify()` | Method | `services/catalog-service/src/middleware/http.js` (L11) |
+
+#### Node.js & Web Platform Built-ins (crypto, fetch, AbortController, URLSearchParams, window.confirm)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `process.env` | Attribute | `services/catalog-service/src/config/env.js` (L15)<br>`frontend/src/lib/catalog.js` (L3-L4) |
+| `process.exit()` | Method | `services/catalog-service/src/index.js` (L17-L18, L25) |
+| `crypto.randomUUID()` | Method | `services/catalog-service/src/services/cache.js` (L19) |
+| `Promise.allSettled()` | Method | `services/catalog-service/src/index.js` (L17, L24)<br>`services/catalog-service/src/scripts/seed.js` (L706) |
+| `fetch()` | Method | `frontend/src/lib/catalog.js` (L7)<br>`frontend/src/app/catalog/manage/page.jsx` (L101) |
+| `new URLSearchParams()` | Constructor | `frontend/src/app/products/page.jsx` (L54) |
+| `new AbortController()` | Constructor | `frontend/src/app/products/page.jsx` (L27, L37)<br>`frontend/src/app/catalog/[id]/page.jsx` (L304) |
+| `window.confirm()` | Method | `frontend/src/app/products/page.jsx` (L66)<br>`frontend/src/app/catalog/[id]/page.jsx` (L59)<br>`frontend/src/app/catalog/manage/page.jsx` (L78) |
+
+#### Next.js 16 (App Router, Navigation)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `Link (next/link)` | Component | `frontend/src/app/products/page.jsx` (L91, L164, L188, L205)<br>`frontend/src/app/catalog/[id]/page.jsx` (L81, L85, L286)<br>`frontend/src/app/catalog/manage/page.jsx` (L117, L134, L137) |
+| `useRouter()` | Hook | `frontend/src/app/catalog/[id]/page.jsx` (L13) |
+| `useParams()` | Hook | `frontend/src/app/catalog/[id]/page.jsx` (L299) |
+| `router.push()` | Method | `frontend/src/app/catalog/[id]/page.jsx` (L66) |
+
+#### React 19
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `useState()` | Hook | `frontend/src/app/products/page.jsx` (L15-L24)<br>`frontend/src/app/catalog/[id]/page.jsx` (L17, L20-L24, L300-L301)<br>`frontend/src/app/catalog/manage/page.jsx` (L57-L64) |
+| `useEffect()` | Hook | `frontend/src/app/products/page.jsx` (L26, L36)<br>`frontend/src/app/catalog/[id]/page.jsx` (L303) |
+
+#### Axios HTTP Client
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `api.request()` | Method | `frontend/src/lib/catalog.js` (L14) |
+
+---
+
+<a id="feature-3"></a>
+## Feature 3: Phân hệ Tìm kiếm Thông minh (Search), Facets & Gợi ý Sản phẩm
+
+- **Phạm vi mã nguồn:** `search-service` (`:4003`) + Frontend Home Storefront (`frontend/src/app/page.jsx`, `frontend/src/lib/searchApi.js`, `frontend/src/hooks/useDebounce.js`, `frontend/src/components/search/*.jsx`)
+- **Chức năng chính:** Tìm kiếm toàn văn chịu lỗi chính tả (MongoDB Atlas Search `$search` fuzzy `maxEdits: 2`), Bộ lọc động đa chiều (`$facet` + `$$SEARCH_META`), Gợi ý tự động Autocomplete debounce 200ms kết hợp Redis Cache 5 phút, Từ khóa Trending cửa sổ trượt 24 giờ theo giờ (Redis Sorted Set `ZINCRBY` + `ZUNIONSTORE` + `ZREVRANGE`), và Gợi ý Mua kèm Thường xuyên (Frequently Bought Together).
+
+### 3.1. Danh sách Tech Stack sử dụng
+
+| # | Tech Stack | Package / Phiên bản | Số lượng Attribute / Method sử dụng |
+| :---: | :--- | :--- | :---: |
+| 1 | **Express.js** | `express ^4.21.2` | 11 |
+| 2 | **Express Middleware Libraries (cors, dotenv)** | `cors ^2.8.5`, `dotenv ^16.4.7` | 2 |
+| 3 | **MongoDB Atlas (mongodb Node.js driver & Atlas Search)** | `mongodb ^6.12.0` (MongoDB Atlas Search) | 14 |
+| 4 | **Upstash Redis (ioredis)** | `ioredis ^5.4.2` | 14 |
+| 5 | **Node.js & Web Platform Built-ins (process, URL, setTimeout)** | Node.js 20+ & Browser Web APIs | 4 |
+| 6 | **Next.js 16 (App Router, Navigation)** | `next 16.4.3` | 1 |
+| 7 | **React 19** | `react 19.3.0`, `react-dom 19.3.0` | 3 |
+| 8 | **Axios HTTP Client** | `axios ^1.20.0` | 3 |
+
+### 3.2 & 3.3. Built-in Attributes, Methods & Tất cả vị trí xuất hiện
+
+#### Express.js
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `express()` | Method | `services/search-service/src/index.js` (L8) |
+| `express.json()` | Method | `services/search-service/src/index.js` (L30) |
+| `app.use()` | Method | `services/search-service/src/index.js` (L18, L30, L44, L46, L50) |
+| `app.get()` | Method | `services/search-service/src/index.js` (L32) |
+| `app.listen()` | Method | `services/search-service/src/index.js` (L58) |
+| `Router()` | Method | `services/search-service/src/routes/search.routes.js` (L9) |
+| `router.get()` | Method | `services/search-service/src/routes/search.routes.js` (L12-L15) |
+| `req.params` | Attribute | `services/search-service/src/controllers/search.controller.js` (L55) |
+| `req.query` | Attribute | `services/search-service/src/controllers/search.controller.js` (L11-L12, L14-L17, L34) |
+| `res.status()` | Method | `services/search-service/src/index.js` (L34, L47, L52) |
+| `res.json()` | Method | `services/search-service/src/controllers/search.controller.js` (L26, L36, L45, L49, L56) |
+
+#### Express Middleware Libraries (cors, dotenv)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `cors()` | Method | `services/search-service/src/index.js` (L19) |
+| `dotenv.config()` | Method | `services/search-service/src/config/mongo.js` (L4)<br>`services/search-service/src/config/redis.js` (L4) |
+
+#### MongoDB Atlas (mongodb Node.js driver & Atlas Search)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `new MongoClient()` | Constructor | `services/search-service/src/config/mongo.js` (L19) |
+| `mongoClient.connect()` | Method | `services/search-service/src/config/mongo.js` (L36) |
+| `mongoClient.close()` | Method | `services/search-service/src/config/mongo.js` (L57) |
+| `mongoClient.db()` | Method | `services/search-service/src/config/mongo.js` (L37) |
+| `db.command()` | Method | `services/search-service/src/config/mongo.js` (L45) |
+| `db.collection()` | Method | `services/search-service/src/config/mongo.js` (L40)<br>`services/search-service/src/services/recommendation.service.js` (L10)<br>`services/search-service/src/jobs/build-frequently-bought.js` (L47-L48) |
+| `collection.createIndex()` | Method | `services/search-service/src/jobs/build-frequently-bought.js` (L48)<br>`services/search-service/src/scripts/seed-products.js` (L24) |
+| `collection.bulkWrite()` | Method | `services/search-service/src/jobs/build-frequently-bought.js` (L47)<br>`services/search-service/src/scripts/seed-products.js` (L23) |
+| `collection.find()` | Method | `services/search-service/src/services/facet.service.js` (L60)<br>`services/search-service/src/services/recommendation.service.js` (L22)<br>`services/search-service/src/jobs/build-frequently-bought.js` (L14) |
+| `collection.findOne()` | Method | `services/search-service/src/services/recommendation.service.js` (L10) |
+| `collection.aggregate()` | Method | `services/search-service/src/services/search.service.js` (L61)<br>`services/search-service/src/services/autocomplete.service.js` (L23) |
+| `cursor.project()` | Method | `services/search-service/src/services/recommendation.service.js` (L23) |
+| `cursor.toArray()` | Method | `services/search-service/src/services/search.service.js` (L61)<br>`services/search-service/src/services/autocomplete.service.js` (L33)<br>`services/search-service/src/services/recommendation.service.js` (L24)<br>`services/search-service/src/jobs/build-frequently-bought.js` (L14)<br>`services/search-service/src/scripts/create-search-index.js` (L12) |
+| `Atlas Search ($search / $facet / $$SEARCH_META)` | Aggregation Stage | `services/search-service/src/services/search.service.js` (L23-L24, L43, L53, L55)<br>`services/search-service/src/services/facet.service.js` (L52)<br>`services/search-service/src/services/autocomplete.service.js` (L8, L25) |
+
+#### Upstash Redis (ioredis)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `new Redis()` | Constructor | `services/search-service/src/config/redis.js` (L8) |
+| `redis.connect()` | Method | `services/search-service/src/config/redis.js` (L23) |
+| `redis.on()` | Method | `services/search-service/src/config/redis.js` (L18-L19) |
+| `redis.ping()` | Method | `services/search-service/src/config/redis.js` (L24) |
+| `redis.status` | Attribute | `services/search-service/src/config/redis.js` (L23) |
+| `redis.get()` | Method | `services/search-service/src/services/autocomplete.service.js` (L15) |
+| `redis.set()` | Method | `services/search-service/src/services/autocomplete.service.js` (L38) |
+| `redis.exists()` | Method | `services/search-service/src/services/trending.service.js` (L33) |
+| `redis.multi()` | Method | `services/search-service/src/services/trending.service.js` (L19) |
+| `redis.zincrby()` | Method | `services/search-service/src/services/trending.service.js` (L20) |
+| `redis.expire()` | Method | `services/search-service/src/services/trending.service.js` (L21, L36) |
+| `redis.zunionstore()` | Method | `services/search-service/src/services/trending.service.js` (L35) |
+| `redis.zrevrange()` | Method | `services/search-service/src/services/trending.service.js` (L39) |
+| `pipeline.exec()` | Method | `services/search-service/src/services/trending.service.js` (L22) |
+
+#### Node.js & Web Platform Built-ins (process, URL, setTimeout)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `process.env` | Attribute | `services/search-service/src/index.js` (L9-L10)<br>`services/search-service/src/config/mongo.js` (L6-L8)<br>`services/search-service/src/config/redis.js` (L6)<br>`services/search-service/src/services/search.service.js` (L4)<br>`services/search-service/src/services/autocomplete.service.js` (L4)<br>`services/search-service/src/services/trending.service.js` (L9, L26)<br>`services/search-service/src/scripts/create-search-index.js` (L8)<br>`frontend/src/lib/searchApi.js` (L3-L4) |
+| `process.exit()` | Method | `services/search-service/src/jobs/build-frequently-bought.js` (L50, L53)<br>`services/search-service/src/scripts/create-search-index.js` (L21, L24)<br>`services/search-service/src/scripts/seed-products.js` (L28, L31) |
+| `new URL()` | Constructor | `services/search-service/src/jobs/build-frequently-bought.js` (L9)<br>`services/search-service/src/scripts/create-search-index.js` (L6)<br>`services/search-service/src/scripts/seed-products.js` (L6) |
+| `setTimeout() / clearTimeout()` | Method | `frontend/src/hooks/useDebounce.js` (L10-L11) |
+
+#### Next.js 16 (App Router, Navigation)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `Link (next/link)` | Component | `frontend/src/app/page.jsx` (L231, L235-L240, L248, L270, L275-L276, L513, L564, L596) |
+
+#### React 19
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `useState()` | Hook | `frontend/src/hooks/useDebounce.js` (L7)<br>`frontend/src/app/page.jsx` (L45-L47, L50-L59, L61)<br>`frontend/src/components/search/FrequentlyBoughtTogether.jsx` (L10) |
+| `useEffect()` | Hook | `frontend/src/hooks/useDebounce.js` (L9)<br>`frontend/src/app/page.jsx` (L65, L87, L94, L117)<br>`frontend/src/components/search/FrequentlyBoughtTogether.jsx` (L12) |
+| `useMemo()` | Hook | `frontend/src/app/page.jsx` (L151, L154) |
+
+#### Axios HTTP Client
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `axios.create()` | Method | `frontend/src/lib/searchApi.js` (L6) |
+| `client.get()` | Method | `frontend/src/lib/searchApi.js` (L10, L15, L20, L25) |
+| `response.data / response.status / response.headers` | Attribute | `frontend/src/lib/searchApi.js` (L11, L16, L21, L26) |
+
+---
+
+<a id="feature-4"></a>
+## Feature 4: Phân hệ Giỏ hàng Thông minh (Cart), Guest Merge & Price Drift
+
+- **Phạm vi mã nguồn:** `cart-service` (`:4004` deploy / `:4008` local) + `proto/catalog.proto` + `proto/inventory.proto` + Frontend CartContext & Checkout (`frontend/src/lib/cartApi.js`, `frontend/src/context/CartContext.jsx`, `frontend/src/app/checkout/page.jsx`)
+- **Chức năng chính:** Giỏ hàng lưu trên Redis Hash (`cart:guest:<id>` TTL 7 ngày / `cart:user:<id>` TTL 30 ngày), Nhận diện kép Guest Cookie `guest_cart_id` + JWT Bearer, Gộp giỏ Guest → User nguyên tử qua `redis.multi()` khi đăng nhập, Phát hiện Biến động Giá & Kiểm tra tồn kho (Price Drift Detection) qua gRPC `GetSkuSnapshots` / `CheckStock` kèm `grpc.Metadata`, Lưu để mua sau (Save for Later), và Xóa toàn bộ giỏ sau đặt hàng thành công (`DELETE /api/cart`).
+
+### 4.1. Danh sách Tech Stack sử dụng
+
+| # | Tech Stack | Package / Phiên bản | Số lượng Attribute / Method sử dụng |
+| :---: | :--- | :--- | :---: |
+| 1 | **Express.js** | `express ^4.21.2` | 19 |
+| 2 | **Express Middleware Libraries (cors, cookie-parser, dotenv)** | `cors ^2.8.5`, `cookie-parser ^1.4.7`, `dotenv ^16.4.7` | 3 |
+| 3 | **Upstash Redis (ioredis)** | `ioredis ^5.4.2` | 12 |
+| 4 | **gRPC & Protocol Buffers (@grpc/grpc-js, @grpc/proto-loader)** | `@grpc/grpc-js ^1.12.5`, `@grpc/proto-loader ^0.7.13`, `proto3` | 6 |
+| 5 | **Authentication & Cryptography (jsonwebtoken)** | `jsonwebtoken ^9.0.2` | 1 |
+| 6 | **Node.js & Web Platform Built-ins (crypto, fs, path, Promise.allSettled)** | Node.js 20+ & Browser Web APIs | 6 |
+| 7 | **Next.js 16 (App Router, Navigation)** | `next 16.4.3` | 3 |
+| 8 | **React 19** | `react 19.3.0`, `react-dom 19.3.0` | 7 |
+| 9 | **Axios HTTP Client** | `axios ^1.20.0` | 7 |
+
+### 4.2 & 4.3. Built-in Attributes, Methods & Tất cả vị trí xuất hiện
+
+#### Express.js
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `express()` | Method | `services/cart-service/src/index.js` (L8) |
+| `express.json()` | Method | `services/cart-service/src/index.js` (L37) |
+| `app.set()` | Method | `services/cart-service/src/index.js` (L13) |
+| `app.use()` | Method | `services/cart-service/src/index.js` (L22, L36-L37, L48, L50, L54) |
+| `app.get()` | Method | `services/cart-service/src/index.js` (L39) |
+| `app.listen()` | Method | `services/cart-service/src/index.js` (L62) |
+| `Router()` | Method | `services/cart-service/src/routes/cart.routes.js` (L16) |
+| `router.get()` | Method | `services/cart-service/src/routes/cart.routes.js` (L20) |
+| `router.post()` | Method | `services/cart-service/src/routes/cart.routes.js` (L22, L25-L27, L29) |
+| `router.patch()` | Method | `services/cart-service/src/routes/cart.routes.js` (L23) |
+| `router.delete()` | Method | `services/cart-service/src/routes/cart.routes.js` (L21, L24, L28) |
+| `req.headers` | Attribute | `services/cart-service/src/middleware/identity.middleware.js` (L24) |
+| `req.cookies` | Attribute | `services/cart-service/src/middleware/identity.middleware.js` (L38) |
+| `req.body` | Attribute | `services/cart-service/src/controllers/cart.controller.js` (L43-L45, L56-L57, L69-L70, L73-L74, L90) |
+| `req.params` | Attribute | `services/cart-service/src/controllers/cart.controller.js` (L93, L103, L134, L144, L154) |
+| `res.status()` | Method | `services/cart-service/src/index.js` (L41, L51, L56)<br>`services/cart-service/src/middleware/identity.middleware.js` (L59)<br>`services/cart-service/src/controllers/cart.controller.js` (L20, L30, L48, L50, L61, L76, L78, L91, L170) |
+| `res.json()` | Method | `services/cart-service/src/index.js` (L41, L51, L56)<br>`services/cart-service/src/middleware/identity.middleware.js` (L59)<br>`services/cart-service/src/controllers/cart.controller.js` (L20, L30, L50, L61, L78, L91, L99, L106, L113, L126, L138, L148, L158, L166, L170) |
+| `res.cookie()` | Method | `services/cart-service/src/middleware/identity.middleware.js` (L49) |
+| `res.clearCookie()` | Method | `services/cart-service/src/controllers/cart.controller.js` (L124) |
+
+#### Express Middleware Libraries (cors, cookie-parser, dotenv)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `cors()` | Method | `services/cart-service/src/index.js` (L23) |
+| `cookieParser()` | Method | `services/cart-service/src/index.js` (L36) |
+| `dotenv.config()` | Method | `services/cart-service/src/config/redis.js` (L4) |
+
+#### Upstash Redis (ioredis)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `new Redis()` | Constructor | `services/cart-service/src/config/redis.js` (L8) |
+| `redis.connect()` | Method | `services/cart-service/src/config/redis.js` (L23) |
+| `redis.on()` | Method | `services/cart-service/src/config/redis.js` (L18-L19) |
+| `redis.ping()` | Method | `services/cart-service/src/config/redis.js` (L24) |
+| `redis.status` | Attribute | `services/cart-service/src/config/redis.js` (L23) |
+| `redis.hset()` | Method | `services/cart-service/src/services/cart.service.js` (L56, L67)<br>`services/cart-service/src/services/saveForLater.service.js` (L15, L35) |
+| `redis.hget()` | Method | `services/cart-service/src/services/cart.service.js` (L37) |
+| `redis.hgetall()` | Method | `services/cart-service/src/services/cart.service.js` (L22) |
+| `redis.hdel()` | Method | `services/cart-service/src/services/cart.service.js` (L73)<br>`services/cart-service/src/services/saveForLater.service.js` (L16, L36, L43) |
+| `redis.del()` | Method | `services/cart-service/src/services/cart.service.js` (L77) |
+| `redis.multi()` | Method | `services/cart-service/src/services/cart.service.js` (L17, L84)<br>`services/cart-service/src/services/merge.service.js` (L21)<br>`services/cart-service/src/services/saveForLater.service.js` (L14, L34) |
+| `pipeline.exec()` | Method | `services/cart-service/src/services/cart.service.js` (L17, L96)<br>`services/cart-service/src/services/merge.service.js` (L38)<br>`services/cart-service/src/services/saveForLater.service.js` (L17, L37) |
+
+#### gRPC & Protocol Buffers (@grpc/grpc-js, @grpc/proto-loader)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `Protobuf service/rpc/message` | IDL Definition | `proto/catalog.proto` (L6, L8, L11, L15, L23)<br>`proto/inventory.proto` (L9, L11-L17, L20, L24, L29, L33, L38, L51, L58, L68, L73, L80, L88, L92, L97, L101, L106, L111, L118) |
+| `protoLoader.loadSync()` | Method | `services/cart-service/src/config/grpc.js` (L17) |
+| `grpc.loadPackageDefinition()` | Method | `services/cart-service/src/config/grpc.js` (L16) |
+| `grpc.credentials.createInsecure()` | Method | `services/cart-service/src/grpc/clients/catalog.client.js` (L10)<br>`services/cart-service/src/grpc/clients/inventory.client.js` (L9) |
+| `new grpc.Metadata()` | Constructor | `services/cart-service/src/grpc/clients/inventory.client.js` (L15) |
+| `metadata.add()` | Method | `services/cart-service/src/grpc/clients/inventory.client.js` (L17) |
+
+#### Authentication & Cryptography (jsonwebtoken)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `jwt.verify()` | Method | `services/cart-service/src/middleware/identity.middleware.js` (L29) |
+
+#### Node.js & Web Platform Built-ins (crypto, fs, path, Promise.allSettled)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `process.env` | Attribute | `services/cart-service/src/index.js` (L9-L10, L12-L13)<br>`services/cart-service/src/config/redis.js` (L6)<br>`services/cart-service/src/config/grpc.js` (L13, L32)<br>`services/cart-service/src/grpc/clients/catalog.client.js` (L9)<br>`services/cart-service/src/grpc/clients/inventory.client.js` (L8, L16-L17)<br>`services/cart-service/src/middleware/identity.middleware.js` (L6, L10, L48)<br>`services/cart-service/src/controllers/cart.controller.js` (L68)<br>`services/cart-service/src/services/cart.service.js` (L10-L11)<br>`frontend/src/lib/cartApi.js` (L4-L5) |
+| `fs.readFileSync() / fs.existsSync()` | Method | `services/cart-service/src/config/grpc.js` (L13) |
+| `path.resolve() / path.dirname()` | Method | `services/cart-service/src/config/grpc.js` (L7, L10-L11, L17) |
+| `fileURLToPath()` | Method | `services/cart-service/src/config/grpc.js` (L7) |
+| `crypto.randomUUID()` | Method | `services/cart-service/src/middleware/identity.middleware.js` (L47)<br>`frontend/src/app/checkout/page.jsx` (L18) |
+| `Promise.allSettled()` | Method | `frontend/src/app/checkout/page.jsx` (L123) |
+
+#### Next.js 16 (App Router, Navigation)
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `Link (next/link)` | Component | `frontend/src/app/checkout/page.jsx` (L379, L396, L418, L432, L491, L494, L515, L673, L683) |
+| `useRouter()` | Hook | `frontend/src/app/checkout/page.jsx` (L33) |
+| `router.push()` | Method | `frontend/src/app/checkout/page.jsx` (L305) |
+
+#### React 19
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `createContext()` | Method | `frontend/src/context/CartContext.jsx` (L8) |
+| `useContext()` | Hook | `frontend/src/context/CartContext.jsx` (L130) |
+| `useState()` | Hook | `frontend/src/context/CartContext.jsx` (L14-L18)<br>`frontend/src/app/checkout/page.jsx` (L50-L55, L57-L58, L61-L63, L65-L66) |
+| `useEffect()` | Hook | `frontend/src/context/CartContext.jsx` (L43)<br>`frontend/src/app/checkout/page.jsx` (L98, L192) |
+| `useCallback()` | Hook | `frontend/src/app/checkout/page.jsx` (L71, L82) |
+| `useMemo()` | Hook | `frontend/src/context/CartContext.jsx` (L92, L97)<br>`frontend/src/app/checkout/page.jsx` (L175, L183, L210, L250) |
+| `useRef()` | Hook | `frontend/src/context/CartContext.jsx` (L21)<br>`frontend/src/app/checkout/page.jsx` (L69) |
+
+#### Axios HTTP Client
+
+| Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
+| :--- | :---: | :--- |
+| `axios.create()` | Method | `frontend/src/lib/cartApi.js` (L8) |
+| `client.interceptors.request.use()` | Method | `frontend/src/lib/cartApi.js` (L14) |
+| `client.get()` | Method | `frontend/src/lib/cartApi.js` (L23)<br>`frontend/src/app/checkout/page.jsx` (L73, L75, L85, L124-L127) |
+| `client.post()` | Method | `frontend/src/lib/cartApi.js` (L28, L49, L54, L59, L69)<br>`frontend/src/app/checkout/page.jsx` (L298) |
+| `client.patch()` | Method | `frontend/src/lib/cartApi.js` (L33) |
+| `client.delete()` | Method | `frontend/src/lib/cartApi.js` (L38, L43, L64) |
+| `response.data / response.status / response.headers` | Attribute | `frontend/src/lib/cartApi.js` (L24, L29, L34, L39, L44, L50, L55, L60, L65, L70) |
+
+---
+
 <a id="feature-5"></a>
 ## Feature 5: Phân hệ Đặt hàng, Tồn kho & Thanh toán
 
@@ -185,7 +605,7 @@
 
 | # | Tech Stack | Package / Phiên bản | Số lượng Attribute / Method sử dụng |
 | :---: | :--- | :--- | :---: |
-| 1 | **gRPC & Protocol Buffers (@grpc/grpc-js, @grpc/proto-loader)** | `@grpc/grpc-js ^1.12.5`, `@grpc/proto-loader ^0.7.13`, `proto3` | 10 |
+| 1 | **gRPC & Protocol Buffers (@grpc/grpc-js, @grpc/proto-loader)** | `@grpc/grpc-js ^1.12.5`, `@grpc/proto-loader ^0.7.13`, `proto3` | 11 |
 | 2 | **Express.js** | `express ^4.21.2` | 22 |
 | 3 | **Express Middleware Libraries (cors, cookie-parser, dotenv)** | `cors ^2.8.5`, `cookie-parser ^1.4.7`, `dotenv ^16.4.7` | 2 |
 | 4 | **Node.js & Web Platform Built-ins (crypto, fetch, EventSource, URL, Intl)** | Node.js 20+ & Browser Web APIs | 14 |
@@ -203,15 +623,16 @@
 
 | Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
 | :--- | :---: | :--- |
-| `Protobuf service/rpc/message` | IDL Definition | `proto/inventory.proto` (L9-L15, L18, L23, L36, L43, L53, L58, L65, L73, L77, L82, L86, L91, L96, L103) |
-| `protoLoader.loadSync()` | Method | `services/inventory-service/src/grpc/server.js` (L20)<br>`services/order-service/src/config/inventoryClient.js` (L17) |
-| `grpc.loadPackageDefinition()` | Method | `services/inventory-service/src/grpc/server.js` (L27)<br>`services/order-service/src/config/inventoryClient.js` (L24) |
-| `new grpc.Server()` | Constructor | `services/inventory-service/src/grpc/server.js` (L44) |
-| `server.addService()` | Method | `services/inventory-service/src/grpc/server.js` (L46) |
-| `server.bindAsync()` | Method | `services/inventory-service/src/grpc/server.js` (L79) |
-| `grpc.ServerCredentials.createInsecure()` | Method | `services/inventory-service/src/grpc/server.js` (L79) |
-| `grpc.status` | Attribute | `services/inventory-service/src/grpc/server.js` (L32, L38) |
-| `call.request` | Attribute | `services/inventory-service/src/grpc/server.js` (L35) |
+| `Protobuf service/rpc/message` | IDL Definition | `proto/inventory.proto` (L9, L11-L17, L20, L24, L29, L33, L38, L51, L58, L68, L73, L80, L88, L92, L97, L101, L106, L111, L118) |
+| `protoLoader.loadSync()` | Method | `services/inventory-service/src/grpc/server.js` (L24)<br>`services/order-service/src/config/inventoryClient.js` (L17) |
+| `grpc.loadPackageDefinition()` | Method | `services/inventory-service/src/grpc/server.js` (L31)<br>`services/order-service/src/config/inventoryClient.js` (L24) |
+| `new grpc.Server()` | Constructor | `services/inventory-service/src/grpc/server.js` (L48) |
+| `server.addService()` | Method | `services/inventory-service/src/grpc/server.js` (L50) |
+| `server.bindAsync()` | Method | `services/inventory-service/src/grpc/server.js` (L92) |
+| `grpc.ServerCredentials.createInsecure()` | Method | `services/inventory-service/src/grpc/server.js` (L92) |
+| `grpc.status` | Attribute | `services/inventory-service/src/grpc/server.js` (L36, L42) |
+| `call.request` | Attribute | `services/inventory-service/src/grpc/server.js` (L39) |
+| `call.metadata.get()` | Method | `services/inventory-service/src/grpc/server.js` (L35) |
 | `grpc.credentials.createInsecure()` | Method | `services/order-service/src/config/inventoryClient.js` (L26) |
 
 #### Express.js
@@ -380,9 +801,9 @@
 | # | Tech Stack | Package / Phiên bản | Số lượng Attribute / Method sử dụng |
 | :---: | :--- | :--- | :---: |
 | 1 | **gRPC & Protocol Buffers (@grpc/grpc-js, @grpc/proto-loader)** | `@grpc/grpc-js ^1.12.5`, `@grpc/proto-loader ^0.7.13`, `proto3` | 10 |
-| 2 | **Express.js** | `express ^4.21.2` | 18 |
+| 2 | **Express.js** | `express ^4.21.2` | 19 |
 | 3 | **Express Middleware Libraries (cors, cookie-parser, dotenv)** | `cors ^2.8.5`, `cookie-parser ^1.4.7`, `dotenv ^16.4.7` | 2 |
-| 4 | **Node.js & Web Platform Built-ins (crypto, fetch, EventSource, URL, Intl)** | Node.js 20+ & Browser Web APIs | 8 |
+| 4 | **Node.js & Web Platform Built-ins (crypto, fetch, EventSource, URL, Intl)** | Node.js 20+ & Browser Web APIs | 11 |
 | 5 | **MongoDB Atlas (mongodb Node.js driver)** | `mongodb ^6.12.0` (MongoDB Atlas) | 19 |
 | 6 | **Upstash Redis (ioredis & Redis Lua)** | `ioredis ^5.4.2` (Upstash Redis + Server-side Lua Scripts) | 11 |
 | 7 | **Cloudflare R2 (@aws-sdk/client-s3 & @aws-sdk/s3-request-presigner)** | `@aws-sdk/client-s3 ^3.700.0`, `@aws-sdk/s3-request-presigner ^3.700.0` | 3 |
@@ -429,9 +850,10 @@
 | `req.headers` | Attribute | `services/review-service/src/middleware/auth.middleware.js` (L10) |
 | `res.set()` | Method | `services/review-service/src/middleware/rateLimit.middleware.js` (L47-L48, L52) |
 | `Router()` | Method | `services/review-service/src/routes/review.routes.js` (L16) |
-| `router.get()` | Method | `services/review-service/src/routes/review.routes.js` (L28-L29, L31, L38) |
-| `router.post()` | Method | `services/review-service/src/routes/review.routes.js` (L30, L32-L34, L39-L41) |
-| `router.delete()` | Method | `services/review-service/src/routes/review.routes.js` (L35) |
+| `router.get()` | Method | `services/review-service/src/routes/review.routes.js` (L28-L29, L31, L38)<br>`services/inventory-service/src/routes/inventory.routes.js` (L17-L18, L21) |
+| `router.post()` | Method | `services/review-service/src/routes/review.routes.js` (L30, L32-L34, L39-L41)<br>`services/inventory-service/src/routes/inventory.routes.js` (L22, L27) |
+| `router.patch()` | Method | `services/inventory-service/src/routes/inventory.routes.js` (L23) |
+| `router.delete()` | Method | `services/review-service/src/routes/review.routes.js` (L35)<br>`services/inventory-service/src/routes/inventory.routes.js` (L24) |
 
 #### Express Middleware Libraries (cors, cookie-parser, dotenv)
 
@@ -452,6 +874,9 @@
 | `fetch()` | Method | `services/review-service/src/controllers/review.controller.js` (L292)<br>`services/review-service/src/controllers/qa.controller.js` (L195)<br>`frontend/src/components/reviews/ReviewsSection.jsx` (L109) |
 | `process.argv` | Attribute | `services/inventory-service/src/scripts/assign-seller.js` (L13-L14) |
 | `process.exit()` | Method | `services/inventory-service/src/scripts/assign-seller.js` (L23) |
+| `new FileReader()` | Constructor | `frontend/src/components/seller/StockPanel.jsx` (L12) |
+| `HTMLCanvasElement (getContext / toDataURL)` | Method | `frontend/src/components/seller/StockPanel.jsx` (L24, L26) |
+| `window.confirm()` | Method | `frontend/src/components/seller/StockPanel.jsx` (L129) |
 
 #### MongoDB Atlas (mongodb Node.js driver)
 
@@ -564,10 +989,10 @@
 | Built-in Attribute / Method | Loại | Vị trí xuất hiện (`file` : dòng) |
 | :--- | :---: | :--- |
 | `client.get()` | Method | `frontend/src/app/products/[spuId]/page.jsx` (L42)<br>`frontend/src/components/reviews/ReviewsSection.jsx` (L40, L68, L86)<br>`frontend/src/components/reviews/QuestionsSection.jsx` (L34)<br>`frontend/src/app/seller/page.jsx` (L36)<br>`frontend/src/components/seller/PackagesPanel.jsx` (L39)<br>`frontend/src/components/seller/StockPanel.jsx` (L21) |
-| `client.post()` | Method | `frontend/src/app/products/[spuId]/page.jsx` (L66)<br>`frontend/src/components/reviews/ReviewsSection.jsx` (L108, L125, L150, L163)<br>`frontend/src/components/reviews/QuestionsSection.jsx` (L57, L70, L85)<br>`frontend/src/components/seller/StockPanel.jsx` (L44) |
-| `client.delete()` | Method | `frontend/src/app/products/[spuId]/page.jsx` (L59)<br>`frontend/src/components/reviews/ReviewsSection.jsx` (L140) |
+| `client.post()` | Method | `frontend/src/app/products/[spuId]/page.jsx` (L66)<br>`frontend/src/components/reviews/ReviewsSection.jsx` (L108, L125, L150, L163)<br>`frontend/src/components/reviews/QuestionsSection.jsx` (L57, L70, L85)<br>`frontend/src/components/seller/StockPanel.jsx` (L71) |
+| `client.delete()` | Method | `frontend/src/app/products/[spuId]/page.jsx` (L59)<br>`frontend/src/components/reviews/ReviewsSection.jsx` (L140)<br>`frontend/src/components/seller/StockPanel.jsx` (L136) |
 | `response.data / response.status / response.headers` | Attribute | `frontend/src/components/reviews/ReviewsSection.jsx` (L130) |
-| `client.patch()` | Method | `frontend/src/components/seller/PackagesPanel.jsx` (L71) |
+| `client.patch()` | Method | `frontend/src/components/seller/PackagesPanel.jsx` (L71)<br>`frontend/src/components/seller/StockPanel.jsx` (L114) |
 
 ---
 

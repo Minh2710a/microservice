@@ -1,6 +1,6 @@
-# Hướng Dẫn Kiểm Thử Chi Tiết (Features 1, 5, 6, 7, 8, 9)
+# Hướng Dẫn Kiểm Thử Chi Tiết (Toàn Bộ 9 Features: 1 → 9)
 
-Tài liệu này hướng dẫn từng bước cách khởi chạy và kiểm thử 6 phân hệ (**1, 5, 6, 7, 8, 9**) của dự án Amazon Clone Microservices, kèm **Tiêu chí đạt yêu cầu (Acceptance Criteria)** cụ thể cho từng kịch bản. Nếu bước nào không đạt, bạn chỉ cần báo lại **Mã kịch bản** (ví dụ: `F5-TC3`) để mình kiểm tra và sửa ngay.
+Tài liệu này hướng dẫn từng bước cách khởi chạy và kiểm thử đầy đủ **9 phân hệ (Feature 1 đến Feature 9)** của dự án Amazon Clone Microservices, kèm **Tiêu chí đạt yêu cầu (Acceptance Criteria)** cụ thể cho từng kịch bản. Nếu bước nào không đạt, bạn chỉ cần báo lại **Mã kịch bản** (ví dụ: `F2-TC2`, `F4-TC1`, `F5-TC3`) để kiểm tra và sửa ngay.
 
 ---
 
@@ -9,7 +9,7 @@ Tài liệu này hướng dẫn từng bước cách khởi chạy và kiểm th
 ### 0.1. Khởi tạo cơ sở dữ liệu & dữ liệu mẫu (chạy 1 lần tại `d:\project\web`)
 
 ```powershell
-# 1. Tạo bảng trên NeonDB cho các services
+# 1. Tạo bảng & seed 44 SKU đồng nhất trên NeonDB cho các services
 npm run auth:init-db
 npm run inventory:init-db
 npm run order:init-db
@@ -18,29 +18,45 @@ npm run notification:init-db
 # 2. Đồng bộ tồn kho từ NeonDB lên Upstash Redis (quan trọng cho Flash Sale)
 npm run inventory:sync-redis
 
-# 3. Tạo tài khoản Admin (dùng để duyệt Seller, tạo Voucher sàn, phân xử A-to-Z)
+# 3. Seed Catalog (9 danh mục đa cấp, 43 SPU / 44 SKU, 88 offers Buy Box bằng VND)
+npm run catalog:seed
+
+# 4. Seed Search (44 SKU đồng nhất), tạo Atlas Search Index & tính Frequently Bought Together
+npm --prefix services/search-service run seed
+npm run search:create-index
+npm run search:build-fbt
+
+# 5. Tạo tài khoản Admin (dùng để duyệt Seller, quản lý Catalog, tạo Voucher sàn, phân xử A-to-Z)
 npm run auth:create-admin -- --email admin@amazon.test --password "Admin@123456" --name "Site Admin"
 ```
 
-### 0.2. Khởi chạy đồng thời 6 terminals (chạy tại `d:\project\web`)
+### 0.2. Khởi chạy đồng thời 9 terminals (chạy tại `d:\project\web`)
 
-| Terminal | Lệnh chạy | Port | Vai trò |
+| Terminal | Lệnh chạy | Port mặc định* | Vai trò |
 | :---: | :--- | :---: | :--- |
 | 1 | `npm run auth:dev` | `4001` | `auth-service` (Feature 1) |
-| 2 | `npm run inventory:dev` | `4004` / gRPC `50054` | `inventory-service` (Feature 5, 6, 8, 9) |
-| 3 | `npm run order:dev` | `4005` / gRPC `50055` | `order-service` (Feature 5, 6, 7, 8, 9) |
-| 4 | `npm run review:dev` | `4006` | `review-service` (Feature 6, 9) |
-| 5 | `npm run notification:dev` | `4007` | `notification-service` (Feature 9) |
-| 6 | `npm run frontend:dev` | `3000` | Next.js Frontend |
+| 2 | `npm run catalog:dev` | `4002` | `catalog-service` (Feature 2) |
+| 3 | `npm run search:dev` | `4003` | `search-service` (Feature 3) |
+| 4 | `npm run cart:dev` | `4004` | `cart-service` (Feature 4) |
+| 5 | `npm run order:dev` | `4005` / gRPC `50055` | `order-service` (Feature 5, 6, 7, 8, 9) |
+| 6 | `npm run review:dev` | `4006` | `review-service` (Feature 6, 9) |
+| 7 | `npm run notification:dev` | `4007` | `notification-service` (Feature 9) |
+| 8 | `npm run inventory:dev` | `4008` / gRPC `50054` | `inventory-service` (Feature 4, 5, 6, 8, 9) |
+| 9 | `npm run frontend:dev` | `3000` | Next.js 16 Frontend |
+
+> *Lưu ý về Port:* Theo cấu hình triển khai Gateway (`scripts/gateway.mjs`) và `frontend/.env.local.example`, `cart-service` mặc định chạy `4004` và `inventory-service` chạy `4008`. Ở môi trường local, nếu `.env` của bạn cấu hình `inventory-service` ở `4004` và `cart-service` ở `4008`, chỉ cần khai báo khớp trong `frontend/.env.local`.
 
 ### 0.3. Kiểm tra nhanh Health Check trước khi test
 
 Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả về HTTP `200 OK`:
 - `http://localhost:4001/api/auth/health`
-- `http://localhost:4004/api/inventory/health`
+- `http://localhost:4002/api/catalog/health`
+- `http://localhost:4003/health`
+- `http://localhost:4004/health` *(hoặc port `cart-service` trong `.env`)*
 - `http://localhost:4005/api/orders/health`
 - `http://localhost:4006/api/reviews/health`
 - `http://localhost:4007/api/notifications/health`
+- `http://localhost:4008/api/inventory/health` *(hoặc port `inventory-service` trong `.env`)*
 - `http://localhost:3000`
 
 > **Mẹo chuẩn bị 3 tài khoản test:**
@@ -54,15 +70,15 @@ Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả 
 
 ### `F1-TC1`: Đăng ký, Đăng nhập, Đăng xuất & Bảo vệ Route (Next.js Middleware)
 **Các bước thực hiện:**
-1. Mở cửa sổ ẩn danh (Incognito), truy cập trực tiếp `http://localhost:3000/checkout` (hoặc `/orders`, `/account`, `/seller`).
+1. Mở cửa sổ ẩn danh (Incognito), truy cập trực tiếp `http://localhost:3000/orders` (hoặc `/account`, `/seller`). Lưu ý: `/` và `/checkout` được mở cho Guest để hỗ trợ Guest Cart Merging (Feature 4).
 2. Đăng ký tài khoản mới tại `/signup` với `buyer@amazon.test`.
-3. Kiểm tra trang chủ `/`: mở mục **Session tools** → bấm **Get current user** và **Check session**.
+3. Kiểm tra trang `/account` hiển thị đúng thông tin user và phiên đăng nhập hiện tại.
 4. Bấm **Sign out ↗**, sau đó thử truy cập lại `/account`.
 
 **Tiêu chí đạt yêu cầu:**
-- Bước 1: Tự động chuyển hướng về `/signin?redirect=/checkout` (không xem được nội dung trang bảo vệ).
+- Bước 1: Tự động chuyển hướng về `/signin?redirect=/orders` (không xem được nội dung trang bảo vệ).
 - Bước 2: Đăng ký thành công, tự động đăng nhập, cookie `refreshToken` (`HttpOnly`) được set trong DevTools → Application → Cookies.
-- Bước 3: **Get current user** trả về JSON chứa `id`, `full_name`, `email`, `role: "customer"`.
+- Bước 3: `GET /api/auth/me` trả về JSON chứa `id`, `full_name`, `email`, `role: "customer"`.
 - Bước 4: Sau khi Sign out, cookie bị xóa và truy cập `/account` bị đẩy lại về `/signin`.
 
 ---
@@ -145,6 +161,141 @@ Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả 
 
 ---
 
+## Feature 2: Phân Hệ Sản Phẩm & Danh Mục Đa Biến Thể (`catalog-service`)
+
+### `F2-TC1`: Cây Danh Mục Đa Cấp (Materialized Paths) & Lọc Specs JSON
+**Các bước thực hiện:**
+1. Mở `http://localhost:3000/products` (hoặc bấm mục **Catalog** trên header).
+2. Chọn danh mục cha **Electronics** trong dropdown *Category tree* → bấm **Filter catalog**.
+3. Nhập `{"ram":{"min":16}}` vào ô *Specs filter (JSON)* → bấm **Filter catalog**.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 1: Hiển thị đủ 43 SPU / 44 SKU đồng bộ với Home (kèm ảnh, phân trang 12 sản phẩm/trang).
+- Bước 2: Trả về toàn bộ sản phẩm thuộc mọi danh mục con (`Smartphones`, `Laptops`, `Tablets & Desktops`, `Audio & Wearables`, `Accessories`) chỉ trong 1 truy vấn không đệ quy.
+- Bước 3: Chỉ hiển thị các sản phẩm có `specs` khớp `ram >= 16` (VD: `MacBook Pro 14" M4`, `Dell XPS 13`, `Asus Vivobook 15`, `MacBook Air M3`).
+
+---
+
+### `F2-TC2`: Chọn Biến Thể SPU/SKU, Thuật Toán Buy Box & Nối Add to Cart
+**Các bước thực hiện:**
+1. Từ `/products`, mở chi tiết `iPhone 16 Pro Max` (`/catalog/20000000-0000-4000-8000-000000000001`).
+2. Đổi biến thể trong dropdown **Select Variant** giữa `Natural Titanium · 256GB` và `Black Titanium · 512GB`.
+3. Quan sát bảng **Compare Sellers (Buy Box Ranking)** và thẻ **Buy Box** bên phải.
+4. Bấm **Add to Cart**, sau đó bấm **Go to Checkout →**.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2–3: Giá VND, mã SKU (`inventorySkuId`) và bảng xếp hạng Seller tự động cập nhật; Seller có điểm `0.70*price + 0.10*stock + 0.20*reputation` cao nhất mang huy hiệu **★ Buy Box**.
+- Bước 4: Sản phẩm được thêm vào Redis `cart-service` (hiện thông báo xanh) và xuất hiện đúng trong `/checkout`.
+
+---
+
+### `F2-TC3`: Quản Trị Catalog (`/catalog/manage`) & Upload Ảnh/Video Cloudflare R2
+**Các bước thực hiện:**
+1. Đăng nhập `admin@amazon.test` → vào `/seller` → bấm **Manage Catalog & Offers →** (mở `/catalog/manage`).
+2. Chọn thao tác **Create Category** hoặc **Update SPU**, nhập JSON hợp lệ và bấm **Save changes**.
+3. *(Nếu đã cấu hình Cloudflare R2)* Nhập SPU ID và chọn file ảnh/video → bấm **Upload & Confirm**.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2: API trả về `200`/`201` và tự động invalidate cache Redis của SPU vừa sửa.
+- Bước 3: Trình duyệt xin Presigned PUT URL 60s, PUT thẳng lên R2 (không đi qua Express) rồi xác thực `HeadObject` thành công; nếu chưa cấu hình R2 trả `503` an toàn.
+
+---
+
+### `F2-TC4`: Xóa Sản Phẩm (SPU/SKU/Offers) cho Admin trên Catalog
+**Các bước thực hiện:**
+1. Đăng nhập `admin@amazon.test`, mở `/products` hoặc `/catalog/<spuId>`.
+2. Kiểm tra nút **🗑** / **🗑 Delete Product** chỉ hiển thị với tài khoản `admin` (không hiện với `customer`).
+3. Bấm xóa 1 sản phẩm thử nghiệm và xác nhận hộp thoại.
+
+**Tiêu chí đạt yêu cầu:**
+- Gọi `DELETE /api/catalog/products/:id` xóa sạch SPU, SKUs, Offers liên quan và invalidate cache Redis; sản phẩm biến mất ngay khỏi `/products`.
+
+---
+
+## Feature 3: Phân Hệ Tìm Kiếm Mờ & Gợi Ý (`search-service`)
+
+### `F3-TC1`: Full-Text Fuzzy Search & Dynamic Faceted Filtering trên Home (`/`)
+**Các bước thực hiện:**
+1. Mở `http://localhost:3000` (cả khi chưa đăng nhập lẫn đã đăng nhập).
+2. Gõ từ khóa sai chính tả vào ô tìm kiếm ở Home: `iphne` hoặc `macbok` → bấm **Search**.
+3. Bấm chọn các chip lọc động **Brand**, **RAM** (`16GB`), **Price** (`10M – 30M ₫`) ngay dưới thanh tìm kiếm.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2: MongoDB Atlas Search (`maxEdits: 2`) vẫn trả đúng `iPhone 16 Pro Max`, `iPhone 16 Pro`, `MacBook Pro 14" M4`, `MacBook Air M3` kèm ảnh và tồn kho sống từ `inventory-service`.
+- Bước 3: Số lượng đếm `(count)` của từng facet khớp với kết quả trả về; bấm **✕ Clear filters** khôi phục đủ 44 sản phẩm.
+
+---
+
+### `F3-TC2`: Autocomplete Debounce 200ms & Top 10 Trending Searches 24h
+**Các bước thực hiện:**
+1. Tại trang chủ `/`, bấm vào ô tìm kiếm khi đang trống → quan sát dropdown **🔥 Trending searches (24h)**.
+2. Gõ chậm `mac` (dừng > 200ms) → quan sát dropdown **Suggestions** và tab Network.
+3. Thực hiện tìm kiếm 1 từ khóa mới (VD: `lindt`) vài lần, sau đó kiểm tra lại Trending.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2: Chỉ gửi 1 request `GET /api/search/autocomplete?q=mac` sau khi dừng gõ 200ms (không bắn liên tục mỗi phím) và hiển thị tối đa 8 gợi ý.
+- Bước 3: Từ khóa `lindt` tăng điểm trong Redis Sorted Set `search:trending:<hour>` và xuất hiện trong danh sách Trending.
+
+---
+
+### `F3-TC3`: Gợi Ý "Frequently Bought Together" (FBT)
+**Các bước thực hiện:**
+1. Thêm `iPhone 16 Pro Max` hoặc `Dell Inspiron 15` vào giỏ hàng từ Home.
+2. Mở `http://localhost:3000/checkout` và kéo xuống cuối trang mục **Frequently bought together**.
+
+**Tiêu chí đạt yêu cầu:**
+- Hiển thị các sản phẩm mua kèm liên quan (VD: `AirPods Pro`, `Anker Nano Charger`, `Chuot Logitech M331`, `Balo laptop 15.6 inch`) kèm ảnh, giá VND và nút **+ Add to cart** hoạt động trực tiếp.
+
+---
+
+## Feature 4: Phân Hệ Giỏ Hàng Thông Minh (`cart-service`)
+
+### `F4-TC1`: Giỏ Hàng Guest & Tự Động Hợp Nhất Guest-to-User Cart Merging
+**Các bước thực hiện:**
+1. Mở cửa sổ ẩn danh (**chưa đăng nhập**), truy cập `http://localhost:3000`.
+2. Bấm **Add to cart** cho 2 sản phẩm bất kỳ → mở `/checkout`.
+3. Kiểm tra huy hiệu **`Guest Cart`**, cookie `cart_guest_id` (`HttpOnly`) trong DevTools.
+4. Bấm **Sign in & merge cart →** và đăng nhập `buyer@amazon.test`.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2–3: Giỏ Guest lưu trên Upstash Redis (`cart:guest:<id>`), vẫn xem và chỉnh số lượng được trên `/checkout`.
+- Bước 4: Ngay khi đăng nhập, `CartContext` tự động gọi `POST /api/cart/merge`, cộng dồn các sản phẩm Guest vào `cart:user:<userId>`, xóa cookie `cart_guest_id` và xóa khóa Guest trên Redis.
+
+---
+
+### `F4-TC2`: Price Drift Detection & Stock Check Thời Gian Thực qua gRPC
+**Các bước thực hiện:**
+1. Thêm 1 SKU vào giỏ hàng (VD: `Lindt Excellence 85% Cocoa` giá `135.000 ₫`).
+2. Cập nhật `unit_price` của SKU đó trên NeonDB (bảng `inventory`) thành `150000`, sau đó F5 lại trang `/checkout`.
+3. Bấm nút **Accept new prices** trên hộp cảnh báo.
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2: `cart-service` gọi gRPC `GetSkuSnapshots` tới `inventory-service:50054`, phát hiện lệch giá và hiển thị hộp cảnh báo đỏ *"Price of Lindt Excellence 85% Cocoa changed from 135.000 ₫ to 150.000 ₫"*.
+- Bước 3: Gọi `POST /api/cart/accept-price-changes` cập nhật `priceAtAdd` mới trên Redis và tắt hộp cảnh báo.
+
+---
+
+### `F4-TC3`: Tính Năng Save for Later & Move to Cart
+**Các bước thực hiện:**
+1. Trên `/checkout`, với 1 món trong giỏ, bấm **Save for later**.
+2. Kiểm tra món đó chuyển xuống khung **Saved for later** (tổng tiền Checkout tự giảm tương ứng).
+3. Bấm **Move to cart** trên món đó.
+
+**Tiêu chí đạt yêu cầu:**
+- Chuyển qua lại nguyên tử giữa Redis Hash `cart:*` và `saved:*` (không mất dữ liệu); khi chuyển về giỏ nếu đã có SKU trùng thì tự cộng dồn số lượng.
+
+---
+
+### `F4-TC4`: Xóa Sạch Giỏ Hàng Redis Sau Khi Đặt Đơn Checkout
+**Các bước thực hiện:**
+1. Đăng nhập `buyer@amazon.test`, đặt 1 đơn hàng thành công trên `/checkout`.
+2. Quay lại Home `/` hoặc `/checkout` kiểm tra số đếm trên nút **Checkout** ở header.
+
+**Tiêu chí đạt yêu cầu:**
+- Sau khi `POST /api/orders/checkout` trả `201`, Frontend tự gọi `DELETE /api/cart` xóa sạch `cart:user:<userId>` trên Redis; số đếm giỏ về `0` trên mọi tab.
+
+---
+
 ## Feature 5: Phân Hệ Đặt Hàng, Tồn Kho & Thanh Toán (`inventory-service` & `order-service`)
 
 ### `F5-TC1`: Đặt hàng & Tự động tách đơn theo Seller (Order Splitting)
@@ -164,28 +315,27 @@ Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả 
 
 ### `F5-TC2`: Idempotency Key (Chống tạo đơn trùng lặp khi bấm nhiều lần)
 **Các bước thực hiện:**
-1. Vào `/checkout`, thêm 1 sản phẩm bất kỳ vào giỏ hàng.
-2. Kéo xuống khu vực **🧪 Demo lab** → mục **1 · Idempotency-Key — bad network, impatient customer**.
-3. Bấm nút **Click "Pay" 5 times**.
+1. Chạy script kiểm thử đồng thời có sẵn hoặc gửi 5 request `POST /api/orders/checkout` song song với **cùng 1 header `Idempotency-Key`**:
+   ```powershell
+   node scripts/test-concurrency.mjs
+   ```
+2. Kiểm tra danh sách đơn trong `/orders`.
 
 **Tiêu chí đạt yêu cầu:**
-- Bảng kết quả hiển thị:
-  - `requests sent`: **5**
-  - `distinct orders`: **1** (tuyệt đối không tạo quá 1 đơn hàng!)
-  - 1 request `created (201)`, 4 request còn lại là `replayed answers` (header `X-Idempotency-Replayed: true`) hoặc `"in progress" (409)`.
-- Vào `/orders` xác nhận chỉ có đúng 1 đơn hàng mới được sinh ra, tồn kho chỉ bị trừ đúng 1 lần.
+- Trong 5 request cùng `Idempotency-Key`: chỉ có **đúng 1** đơn hàng được tạo (`201 Created`), các request còn lại nhận `X-Idempotency-Replayed: true` hoặc `409 IDEMPOTENCY_IN_PROGRESS`.
+- Tồn kho chỉ bị trừ đúng 1 lần duy nhất.
 
 ---
 
 ### `F5-TC3`: Chống bán lố khi Flash Sale (2-Tier Atomic Defense: Redis Lua + NeonDB Lock)
 **Các bước thực hiện:**
-1. Vào `/checkout` → khu vực **🧪 Demo lab** → mục **2 · Flash sale — one headphone, many buyers**.
-2. Để số `Concurrent buyers` = `50` (hoặc `100`), bấm **Run flash sale**.
-3. Sau khi chạy xong, bấm **Open the winning order →** và kiểm tra lại tồn kho của `Sony WH-CH520 (FLASH SALE -90%)`.
+1. Đảm bảo `sku-flash-headphone` được reset về tồn kho `1` (`POST /api/inventory/demo/flash-sale-reset`).
+2. Chạy `node scripts/test-concurrency.mjs` (hoặc bắn 50 request `POST /api/orders/checkout` đồng thời mua `sku-flash-headphone`).
+3. Kiểm tra lại tồn kho của `Sony WH-CH520 (FLASH SALE -90%)` trên Home / Seller Central.
 
 **Tiêu chí đạt yêu cầu:**
-- `got the item (201)`: **Đúng 1** (không bao giờ ≥ 2).
-- `sold out (409)`: **49** (hoặc `49 - limited` nếu chạm rate limit).
+- Số đơn thành công (`201`): **Đúng 1** (không bao giờ ≥ 2).
+- Các request còn lại bị chặn ngay với `409 OUT_OF_STOCK` (tầng Redis Lua $< 1\text{ms}$).
 - Tồn kho của `sku-flash-headphone` là **0 (`Sold out`)**, tuyệt đối không bao giờ bị âm (`< 0`).
 
 ---
@@ -300,6 +450,20 @@ npm run inventory:assign-seller -- --email seller@amazon.test --shop "Apple Flag
 
 ---
 
+### `F6-TC6`: Quản Lý Ảnh Sản Phẩm (Canvas Compress) & Xóa Sản Phẩm An Toàn cho Seller/Admin
+**Các bước thực hiện:**
+1. Đăng nhập `seller@amazon.test` (hoặc `admin@amazon.test`) → vào `/seller` → bảng **Inventory & Product Photos**.
+2. Bấm **📷 Photo** trên 1 SKU → chọn ảnh từ máy tính (hoặc dán URL `https://...`) → bấm **Save photo** → kiểm tra ảnh mới trên Home (`/`).
+3. Bấm **🗑 Delete** trên 1 SKU thử nghiệm (không có đơn đang giữ hàng `reserved_stock = 0`) → xác nhận xóa.
+4. Thử xóa 1 SKU đang có `reserved_stock > 0` (đang ở trạng thái `AWAITING_PAYMENT`).
+
+**Tiêu chí đạt yêu cầu:**
+- Bước 2: Ảnh tải từ thiết bị tự nén qua HTML5 Canvas (≤ 640px, JPEG 0.82) và cập nhật ngay lên Home (`/`).
+- Bước 3: Gọi `DELETE /api/inventory/seller/skus/:skuId` xóa thành công trên NeonDB và dọn key tồn kho trên Redis; SKU biến mất khỏi danh sách.
+- Bước 4: Nút **🗑 Delete** bị khóa (hoặc API trả `409 HAS_ACTIVE_RESERVATIONS`), không cho xóa SKU đang có khách giữ hàng thanh toán.
+
+---
+
 ## Feature 7: Hệ Thống Mã Giảm Giá, Voucher & Flash Coupon
 
 ### `F7-TC1`: Cộng dồn Voucher Sàn + Voucher Shop & Live Preview
@@ -331,12 +495,12 @@ npm run inventory:assign-seller -- --email seller@amazon.test --shop "Apple Flag
 
 ### `F7-TC3`: Flash Coupon — Chống dùng lố lượt đồng thời (Redis Lua `claimVouchers`)
 **Các bước thực hiện:**
-1. Vào `/checkout` → khu vực **🧪 Demo lab** → mục **3 · Flash coupon — one FLASH50 use left, many buyers**.
-2. Để `Concurrent buyers` = `20`, bấm **Run flash coupon**.
+1. Gọi `POST /api/orders/vouchers/demo/reset` để đưa mã `FLASH50` về đúng `1` lượt khả dụng.
+2. Gửi 20 request `POST /api/orders/checkout` đồng thời áp mã `FLASH50` (qua script/curl song song).
 
 **Tiêu chí đạt yêu cầu:**
-- `got FLASH50 (201)`: **Đúng 1** người thành công.
-- `exhausted (409)`: **19** người bị chặn ngay với lỗi `VOUCHER_EXHAUSTED`.
+- Số đơn thành công (`201`): **Đúng 1** người nhận được `FLASH50`.
+- 19 request còn lại bị chặn ngay với `409 VOUCHER_EXHAUSTED` tại tầng Redis Lua `claimVouchers`.
 - Tồn kho của 19 người thất bại đều được hoàn trả (không bị rò rỉ tồn kho).
 
 ---
@@ -445,6 +609,17 @@ npm run inventory:assign-seller -- --email seller@amazon.test --shop "Apple Flag
 | **F1** | `F1-TC4` | Rate Limiting Sliding Window (lần 6 → `429`) | `[ ]` |
 | **F1** | `F1-TC5` | Sổ địa chỉ (CRUD + Default đồng bộ sang `/checkout`) | `[ ]` |
 | **F1** | `F1-TC6` | Nâng cấp Customer → Seller & Admin duyệt (RBAC) | `[ ]` |
+| **F2** | `F2-TC1` | Cây danh mục Materialized Paths & Lọc Specs JSON trên `/products` | `[ ]` |
+| **F2** | `F2-TC2` | Chọn biến thể SPU/SKU, Buy Box Ranking & Add to Cart nối Redis | `[ ]` |
+| **F2** | `F2-TC3` | Quản trị Catalog (`/catalog/manage`) & Upload ảnh/video Cloudflare R2 | `[ ]` |
+| **F2** | `F2-TC4` | Admin xóa SPU/SKU/Offers trên Catalog (`/products`, `/catalog/[id]`) | `[ ]` |
+| **F3** | `F3-TC1` | Fuzzy Search (`iphne`/`macbok`) & Dynamic Facets (`Brand`/`RAM`/`Price`) trên Home | `[ ]` |
+| **F3** | `F3-TC2` | Autocomplete Debounce 200ms & Top 10 Trending Searches 24h (Redis ZSET) | `[ ]` |
+| **F3** | `F3-TC3` | Gợi ý Frequently Bought Together (FBT) trong `/checkout` | `[ ]` |
+| **F4** | `F4-TC1` | Guest Cart (`cart:guest:<id>`) & Tự động Merge vào User Cart khi Sign in | `[ ]` |
+| **F4** | `F4-TC2` | Price Drift Detection & Stock Check qua gRPC + nút *Accept new prices* | `[ ]` |
+| **F4** | `F4-TC3` | Save for Later & Move to Cart nguyên tử trên Redis | `[ ]` |
+| **F4** | `F4-TC4` | Tự động xóa giỏ Redis (`DELETE /api/cart`) sau khi đặt đơn Checkout | `[ ]` |
 | **F5** | `F5-TC1` | Order Splitting (1 Parent Order → N Sub-Orders theo Seller) | `[ ]` |
 | **F5** | `F5-TC2` | Idempotency Key (5 click cùng lúc → chỉ tạo 1 đơn) | `[ ]` |
 | **F5** | `F5-TC3` | Flash Sale (50 buyers, stock=1 → đúng 1 người thắng, không âm kho) | `[ ]` |
@@ -455,6 +630,7 @@ npm run inventory:assign-seller -- --email seller@amazon.test --shop "Apple Flag
 | **F6** | `F6-TC3` | Review Verified Purchase (1.5x vs 1.0x), Biểu đồ phân bổ sao | `[ ]` |
 | **F6** | `F6-TC4` | Helpful Vote (toggle Redis Set) & Seller Reply | `[ ]` |
 | **F6** | `F6-TC5` | Q&A (Đặt câu hỏi, Upvote, Trả lời kèm badge Seller / Verified Buyer) | `[ ]` |
+| **F6** | `F6-TC6` | Quản lý ảnh sản phẩm (Canvas) & Xóa SKU an toàn (`DELETE /seller/skus/:skuId`) | `[ ]` |
 | **F7** | `F7-TC1` | Stackable Vouchers (Sàn + Shop) & Live Preview giảm giá | `[ ]` |
 | **F7** | `F7-TC2` | Saga Voucher (Giữ lượt & Hoàn lượt khi hủy / thanh toán lỗi / hết hạn) | `[ ]` |
 | **F7** | `F7-TC3` | Flash Coupon `FLASH50` (20 buyers, 1 lượt → đúng 1 thắng, 19 `409`) | `[ ]` |
