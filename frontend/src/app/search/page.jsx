@@ -16,7 +16,7 @@ const LIMIT = 12;
 // "Dell,Asus" -> ['Dell', 'Asus']
 const toList = (value) => (value ? value.split(',').filter((v) => v !== '') : []);
 
-// filter de tren URL (?q=&brand=&ram=&price=&page=) de refresh hay gui link van giu nguyen
+// filter de tren URL (?q=&category=&brand=&price=&page=) de refresh hay gui link van giu nguyen
 function SearchContent() {
   const router = useRouter();
   const params = useSearchParams();
@@ -24,12 +24,12 @@ function SearchContent() {
 
   const q = params.get('q') || '';
   const page = Number(params.get('page')) || 1;
+  const category = params.get('category') || '';
   const brand = params.get('brand') || '';
-  const ram = params.get('ram') || '';
   const price = params.get('price') || '';
-  const selected = { brand: toList(brand), ram: toList(ram), price: toList(price) };
+  const selected = { category: toList(category), brand: toList(brand), price: toList(price) };
 
-  const [data, setData] = useState({ products: [], facets: { brand: [], ram: [], price: [] }, total: 0 });
+  const [data, setData] = useState({ products: [], facets: { category: [], brand: [], price: [] }, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -38,7 +38,7 @@ function SearchContent() {
     let ignore = false;
     setLoading(true);
 
-    searchProducts({ q, brand, ram, price, page, limit: LIMIT })
+    searchProducts({ q, category, brand, price, page, limit: LIMIT })
       .then((res) => {
         if (ignore) return;
         setData(res);
@@ -54,7 +54,7 @@ function SearchContent() {
     return () => {
       ignore = true;
     };
-  }, [q, brand, ram, price, page]);
+  }, [q, category, brand, price, page]);
 
   // doi URL, bo may param rong cho gon
   const updateUrl = (next) => {
@@ -69,9 +69,14 @@ function SearchContent() {
   const handleSearch = (text) => updateUrl({ q: text.trim() });
 
   const handleFilter = (sel) =>
-    updateUrl({ q, brand: sel.brand.join(','), ram: sel.ram.join(','), price: sel.price.join(',') });
+    updateUrl({
+      q,
+      category: sel.category.join(','),
+      brand: sel.brand.join(','),
+      price: sel.price.join(','),
+    });
 
-  const goPage = (p) => updateUrl({ q, brand, ram, price, page: p > 1 ? p : '' });
+  const goPage = (p) => updateUrl({ q, category, brand, price, page: p > 1 ? p : '' });
 
   const totalPages = Math.ceil(data.total / LIMIT);
 

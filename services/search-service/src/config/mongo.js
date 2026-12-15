@@ -51,3 +51,11 @@ export const testMongoConnection = async () => {
     return false;
   }
 };
+
+export const closeMongo = async () => {
+  if (client) {
+    await client.close();
+    client = null;
+    connectPromise = null;
+  }
+};

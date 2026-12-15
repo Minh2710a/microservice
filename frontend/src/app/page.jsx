@@ -38,7 +38,6 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [category, setCategory] = useState('all');
-  const [query, setQuery] = useState('');
   const [justAdded, setJustAdded] = useState('');
 
   useEffect(() => {
@@ -70,18 +69,11 @@ export default function HomePage() {
   }, [user]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return skus.filter((sku) => {
       const cat = classifySku(sku);
-      if (category !== 'all' && cat !== category) return false;
-      if (!q) return true;
-      return (
-        sku.product_title.toLowerCase().includes(q) ||
-        (sku.variant_label || '').toLowerCase().includes(q) ||
-        sku.seller_name.toLowerCase().includes(q)
-      );
+      return category === 'all' || cat === category;
     });
-  }, [skus, category, query]);
+  }, [skus, category]);
 
   const handleAdd = (sku) => {
     if (!user) {
@@ -158,26 +150,8 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Search & Category Filter Pills */}
+                {/* Category Filter Pills */}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 22 }}>
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search Apple, Lindt, Matcha, Sony…"
-                    aria-label="Search products"
-                    style={{
-                      flex: '1 1 240px',
-                      maxWidth: 340,
-                      padding: '10px 18px',
-                      borderRadius: 9999,
-                      border: '1px solid rgba(255, 255, 255, 0.85)',
-                      background: 'rgba(255, 255, 255, 0.78)',
-                      backdropFilter: 'blur(12px)',
-                      fontSize: 13,
-                      outline: 'none',
-                    }}
-                  />
                   {CATEGORIES.map((c) => {
                     const active = category === c.id;
                     return (
@@ -202,7 +176,7 @@ export default function HomePage() {
               <p className="muted" role="status">Loading product catalog…</p>
             ) : filtered.length === 0 ? (
               <section className={orderStyles.card}>
-                <p className={orderStyles.empty}>No products matched your filter. Try clearing the search box.</p>
+                <p className={orderStyles.empty}>No products matched this category.</p>
               </section>
             ) : (
               <section

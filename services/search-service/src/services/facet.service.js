@@ -2,15 +2,17 @@
 
 // khoang gia, id phai giong ben frontend
 export const PRICE_BUCKETS = [
-  { id: 'under20', label: 'Duoi 20tr', min: 0, max: 20000000 },
-  { id: '20to30', label: '20tr - 30tr', min: 20000000, max: 30000000 },
-  { id: 'over30', label: 'Tren 30tr', min: 30000000, max: 1000000000000 },
+  { id: 'under1m', label: 'Under 1M ₫', min: 0, max: 1000000 },
+  { id: '1mto10m', label: '1M – 10M ₫', min: 1000000, max: 10000000 },
+  { id: '10mto30m', label: '10M – 30M ₫', min: 10000000, max: 30000000 },
+  { id: 'over30m', label: 'Over 30M ₫', min: 30000000, max: 1000000000000 },
 ];
 
-// facet brand, ram (string) va price (number, chia khoang)
+// facet category, brand, ram (string) va price (number, chia khoang)
 export const buildFacetOperator = () => {
   return {
-    brand: { type: 'string', path: 'brand', numBuckets: 20 },
+    category: { type: 'string', path: 'category', numBuckets: 10 },
+    brand: { type: 'string', path: 'brand', numBuckets: 30 },
     ram: { type: 'string', path: 'attributes.ram', numBuckets: 10 },
     price: {
       type: 'number',
@@ -21,11 +23,14 @@ export const buildFacetOperator = () => {
   };
 };
 
-// doi { brand: [], ram: [], price: [id] } thanh compound.filter
+// doi { category: [], brand: [], ram: [], price: [id] } thanh compound.filter
 // trong 1 nhom la OR, khac nhom la AND
 export const buildFilterClauses = (filters) => {
   const clauses = [];
 
+  if (filters.category && filters.category.length > 0) {
+    clauses.push({ in: { path: 'category', value: filters.category } });
+  }
   if (filters.brand && filters.brand.length > 0) {
     clauses.push({ in: { path: 'brand', value: filters.brand } });
   }
@@ -45,7 +50,7 @@ export const buildFilterClauses = (filters) => {
 };
 
 // doi ket qua $$SEARCH_META.facet sang dang frontend can
-// { brand: [{ value, count }], ram: [...], price: [{ value, label, count }] }
+// { category: [{ value, count }], brand: [{ value, count }], ram: [...], price: [{ value, label, count }] }
 export const formatFacets = (facet = {}) => {
   const toList = (f) => (f ? f.buckets.map((b) => ({ value: b._id, count: b.count })) : []);
 
@@ -57,5 +62,10 @@ export const formatFacets = (facet = {}) => {
     }
   }
 
-  return { brand: toList(facet.brand), ram: toList(facet.ram), price };
+  return {
+    category: toList(facet.category),
+    brand: toList(facet.brand),
+    ram: toList(facet.ram),
+    price,
+  };
 };

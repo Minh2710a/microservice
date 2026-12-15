@@ -13,6 +13,7 @@
     "search:dev": "npm --prefix services/search-service run dev",
     "search:start": "npm --prefix services/search-service run start",
     "search:create-index": "npm --prefix services/search-service run create-index",
+    "search:sync": "npm --prefix services/search-service run sync",
     "search:build-fbt": "npm --prefix services/search-service run build-fbt",
     "cart:dev": "npm --prefix services/cart-service run dev",
     "cart:start": "npm --prefix services/cart-service run start",
