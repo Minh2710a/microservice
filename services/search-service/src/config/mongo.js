@@ -7,12 +7,32 @@ const uri = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB || 'catalog';
 const productsCollection = process.env.MONGODB_PRODUCTS_COLLECTION || 'products';
 
-let client;
+let client = null;
+let connectPromise = null;
 
 export const getDb = async () => {
+  if (!uri) {
+    throw new Error('MONGODB_URI is not configured');
+  }
   if (!client) {
-    client = new MongoClient(uri);
-    await client.connect();
+    if (!connectPromise) {
+      const nextClient = new MongoClient(uri, {
+        serverSelectionTimeoutMS: 8000,
+        connectTimeoutMS: 8000,
+      });
+      connectPromise = nextClient
+        .connect()
+        .then(() => {
+          client = nextClient;
+          return client;
+        })
+        .catch((err) => {
+          connectPromise = null;
+          nextClient.close().catch(() => {});
+          throw err;
+        });
+    }
+    await connectPromise;
   }
   return client.db(dbName);
 };

@@ -4,8 +4,12 @@ const initDb = async () => {
   console.log('[NeonDB Migration] Starting database initialization...');
 
   try {
-    // Enable UUID generation extension if not available
-    await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    // Enable UUID generation extension if not available (PostgreSQL 13+ / Supabase already has gen_random_uuid)
+    try {
+      await pool.query(`CREATE EXTENSION IF NOT EXISTS "pgcrypto";`);
+    } catch (extErr) {
+      console.warn('[DB Migration] Skipping CREATE EXTENSION pgcrypto:', extErr.message);
+    }
 
     // Create users table
     const createUsersTableQuery = `

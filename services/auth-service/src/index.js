@@ -20,9 +20,10 @@ if (process.env.TRUST_PROXY) {
   app.set('trust proxy', Number.isNaN(trustProxy) ? process.env.TRUST_PROXY : trustProxy);
 }
 
-// Configure CORS for Next.js frontend with credentials
+// Configure CORS for Next.js frontend with credentials (supports comma-separated CLIENT_URL)
+const envOrigins = CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean);
 const allowedOrigins = [
-  CLIENT_URL,
+  ...envOrigins,
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ];

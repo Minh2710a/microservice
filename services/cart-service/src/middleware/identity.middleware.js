@@ -7,6 +7,16 @@ const ACCESS_SECRET =
 
 export const GUEST_COOKIE = 'cart_guest_id';
 
+const isProduction = () => process.env.NODE_ENV === 'production';
+
+export const getGuestCookieOptions = (maxAgeMs) => ({
+  httpOnly: true,
+  sameSite: isProduction() ? 'none' : 'lax',
+  secure: isProduction(),
+  path: '/',
+  ...(maxAgeMs !== undefined ? { maxAge: maxAgeMs } : {}),
+});
+
 // xac dinh gio hang cua ai
 // co token hop le -> user, khong co -> guest (lay id tu cookie, chua co thi tao moi)
 // req.guestId giu lai de luc /merge con biet gio guest nao
@@ -36,12 +46,7 @@ export const resolveCartOwner = (req, res, next) => {
   if (!req.guestId) {
     req.guestId = crypto.randomUUID();
     const ttl = Number(process.env.GUEST_CART_TTL_SECONDS) || 2592000; // 30 ngay
-    res.cookie(GUEST_COOKIE, req.guestId, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: ttl * 1000,
-    });
+    res.cookie(GUEST_COOKIE, req.guestId, getGuestCookieOptions(ttl * 1000));
   }
 
   req.cartOwner = { type: 'guest', id: req.guestId };

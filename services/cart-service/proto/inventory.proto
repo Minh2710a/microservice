@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package inventory;
+
+// inventory-service chay grpc o port 50055, cart-service goi vao (sau nay order-service cung dung)
+service InventoryService {
+  // so luong con cua tung sku
+  rpc CheckStock (CheckStockRequest) returns (CheckStockResponse);
+}
+
+message CheckStockRequest {
+  repeated string skus = 1;
+}
+
+message StockItem {
+  string sku = 1;
+  int32 available = 2;
+}
+
+message CheckStockResponse {
+  repeated StockItem items = 1;
+}
