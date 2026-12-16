@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { inventory, InventoryUnavailableError } from '../config/inventoryClient.js';
 import { publish } from '../config/rabbitmq.js';
-import { createPaymentSession } from './payment/index.js';
+import { createPaymentSession } from '../config/paymentClient.js';
+import { matchesOrderPayment } from './paymentValidation.js';
 import { getOrderDetail } from './order.repo.js';
 import {
   reserveVouchersForOrder,
@@ -365,7 +366,7 @@ export const placeOrder = async ({ userId, idempotencyKey, items, voucherCodes =
   try {
     session = await createPaymentSession(
       paymentMethod,
-      { id: orderId, order_code: orderCode, total_amount: finalTotal, reservation_expires_at: reservation.expires_at },
+      { id: orderId, order_code: orderCode, total_amount: Math.round(finalTotal), currency: 'VND', reservation_expires_at: reservation.expires_at },
       { ipAddress }
     );
   } catch (error) {
@@ -426,20 +427,43 @@ const orderNotFound = () => reply(404, { success: false, code: 'ORDER_NOT_FOUND'
  * Inventory failures (gRPC down) roll the transaction back and bubble up as
  * InventoryUnavailableError so the caller can answer 503 and the payment can be retried.
  */
-export const handlePaymentResult = async ({ orderId, userId = null, outcome }) => {
+export const handlePaymentResult = async ({ orderId, userId = null, outcome, payment = null }) => {
+  if (!['success', 'failed'].includes(outcome)) {
+    return reply(400, { success: false, code: 'INVALID_PAYMENT_OUTCOME' });
+  }
   const result = await withTransaction(async (client) => {
     const run = client.query.bind(client);
     const found = await lockOrder(client, orderId, userId);
     if (found.rowCount === 0) return orderNotFound();
     const order = found.rows[0];
 
+    if (order.status === 'PENDING') {
+      return reply(503, { success: false, code: 'PAYMENT_NOT_READY' });
+    }
+    // Validate inside the order lock, for failures as well as successes.
+    if (payment ? !matchesOrderPayment(order, payment) : order.payment_method !== 'mock') {
+      return reply(400, { success: false, code: 'PAYMENT_MISMATCH' });
+    }
+
+    if (outcome === 'success' && !order.payment_received_at) {
+      await run('UPDATE orders SET payment_received_at = NOW(), updated_at = NOW() WHERE id = $1', [orderId]);
+    }
+
     const alreadyDone =
-      (outcome === 'success' && order.status === 'PAID') || (outcome === 'failed' && order.status === 'PAYMENT_FAILED');
+      Boolean(order.paid_at || order.payment_review_required) ||
+      (outcome === 'failed' && ['PAYMENT_FAILED', 'EXPIRED', 'CANCELLED'].includes(order.status));
     if (alreadyDone) {
       return reply(200, { success: true, order: await getOrderDetail(orderId, { run }), replayed: true });
     }
 
     if (order.status !== 'AWAITING_PAYMENT') {
+      if (outcome === 'success') {
+        await run('UPDATE orders SET payment_review_required = TRUE, updated_at = NOW() WHERE id = $1', [orderId]);
+        await logSaga(run, orderId, 'PAYMENT_RECONCILIATION', 'FAILED', {
+          error: `Payment received for ${order.status} order; refund review required`,
+        });
+        return reply(200, { success: true, order: await getOrderDetail(orderId, { run }) });
+      }
       return reply(409, {
         success: false,
         code: 'INVALID_ORDER_STATE',
@@ -452,6 +476,9 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
       const commit = await inventory.commitReservation({ reservationId: order.reservation_id, orderId });
 
       if (!commit.success) {
+        if (commit.error_code === 'INTERNAL') {
+          throw new InventoryUnavailableError('Inventory could not commit the reservation.');
+        }
         // The hold was lost (expired / released) before the money arrived: the order cannot be fulfilled
         const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
         await logSaga(run, orderId, 'COMMIT_STOCK', 'FAILED', { error: commit.message });
@@ -460,13 +487,9 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome }) =
           subStatus: 'EXPIRED',
           reason: 'Payment received after the reservation expired - refund required',
         });
+        await run('UPDATE orders SET payment_review_required = TRUE, updated_at = NOW() WHERE id = $1', [orderId]);
         return {
-          ...reply(409, {
-            success: false,
-            code: 'RESERVATION_EXPIRED',
-            message: 'The 15-minute reservation had already expired, so the order was not confirmed.',
-            status: 'EXPIRED',
-          }),
+          ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }),
           releasedVoucherIds,
         };
       }

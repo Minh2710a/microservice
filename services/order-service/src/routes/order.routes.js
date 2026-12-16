@@ -7,8 +7,6 @@ import {
   payOrder,
   cancelOrderHandler,
   demoExpire,
-  vnpayReturn,
-  vnpayIpn,
 } from '../controllers/order.controller.js';
 import { verifyAccessToken } from '../middleware/auth.middleware.js';
 import { requireRole } from '../middleware/rbac.middleware.js';
@@ -54,8 +52,6 @@ const orderActionLimiter = rateLimit({
 // Public
 router.get('/config', getConfig);
 router.get('/vouchers/available', getAvailableVouchers);
-router.get('/payments/vnpay/return', vnpayReturn);
-router.get('/payments/vnpay/ipn', vnpayIpn);
 
 // Authenticated customer
 router.post('/vouchers/preview', verifyAccessToken, previewVouchersHandler);

@@ -6,18 +6,11 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { orderApi } from '@/lib/servicesApi';
 import { getErrorMessage } from '@/lib/format';
+import { paymentBanner } from '@/lib/paymentStatus';
 import PageShell from '@/components/orders/PageShell';
 import OrderView from '@/components/orders/OrderView';
 import PaymentPanel from '@/components/orders/PaymentPanel';
 import styles from '@/components/orders/orders.module.css';
-
-const PAYMENT_BANNER = {
-  success: ['noticeSuccess', 'Payment received. We are confirming your order.'],
-  failed: ['noticeError', 'The payment did not go through.'],
-  cancelled: ['noticeInfo', 'You left the payment page. Your items stay reserved until the timer ends.'],
-  invalid: ['noticeError', 'We could not verify the payment response.'],
-  error: ['noticeError', 'Something went wrong while processing the payment.'],
-};
 
 function OrderDetail() {
   const { id } = useParams();
@@ -29,6 +22,7 @@ function OrderDetail() {
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const orderStatus = order?.status;
 
   const load = useCallback(async () => {
     try {
@@ -55,10 +49,10 @@ function OrderDetail() {
 
   // After a gateway redirect the webhook may land a moment later: poll while unpaid
   useEffect(() => {
-    if (!order || order.status !== 'AWAITING_PAYMENT' || paymentResult !== 'success') return undefined;
+    if (orderStatus !== 'AWAITING_PAYMENT') return undefined;
     const timer = setInterval(load, 3000);
     return () => clearInterval(timer);
-  }, [order, paymentResult, load]);
+  }, [orderStatus, load]);
 
   // Keep the screen honest when the 15 minutes run out while the page is open
   useEffect(() => {
@@ -68,7 +62,7 @@ function OrderDetail() {
     return () => clearTimeout(timer);
   }, [order, load]);
 
-  const banner = paymentResult && PAYMENT_BANNER[paymentResult];
+  const banner = paymentBanner(order, paymentResult);
 
   return (
     <PageShell active="orders" breadcrumb={<><Link href="/orders">Your orders</Link> <span>/</span> {order?.order_code || 'Order'}</>} title="Order details">

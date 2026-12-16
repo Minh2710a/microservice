@@ -17,7 +17,8 @@ export const availablePaymentMethods = () =>
     .filter(([, isEnabled]) => isEnabled())
     .map(([method]) => method);
 
-export const isPaymentMethodAvailable = (method) => Boolean(ENABLED[method]?.());
+export const isPaymentMethodAvailable = (method) =>
+  Object.hasOwn(ENABLED, method) && ENABLED[method]();
 
 /**
  * Start a payment with the chosen provider.
@@ -25,6 +26,7 @@ export const isPaymentMethodAvailable = (method) => Boolean(ENABLED[method]?.())
  *   url === null  => nothing to redirect to (mock: the UI shows Success / Fail buttons)
  */
 export const createPaymentSession = async (method, order, context = {}) => {
+  if (!isPaymentMethodAvailable(method)) throw new Error(`Payment method unavailable: ${method}`);
   switch (method) {
     case 'mock':
       return { sessionId: `mock_${order.id}`, url: null };
@@ -42,7 +44,7 @@ export const createPaymentSession = async (method, order, context = {}) => {
  * Never throws on provider downtime so cancellation isn't blocked after stock is returned;
  * falls back to REFUND_PENDING for operator reconciliation.
  */
-export const refundPayment = async ({ method, sessionId, amount, reason }) => {
+export const refundPayment = async ({ method, sessionId, amount, reason, idempotencyKey }) => {
   try {
     switch (method) {
       case 'mock':
@@ -53,7 +55,7 @@ export const refundPayment = async ({ method, sessionId, amount, reason }) => {
           message: 'Mock refund completed immediately.',
         };
       case 'stripe':
-        return { ...(await refundStripeSession({ sessionId, amount, reason })), amount: Math.round(Number(amount) || 0) };
+        return { ...(await refundStripeSession({ sessionId, amount, reason, idempotencyKey })), amount: Math.round(Number(amount) || 0) };
       case 'vnpay':
         return {
           status: 'REFUND_PENDING',

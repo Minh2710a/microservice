@@ -31,7 +31,7 @@ export const vnpTxnRef = (orderCode) => orderCode.replace(/[^A-Za-z0-9]/g, '');
  * The reservation window doubles as the payment window (vnp_ExpireDate).
  */
 export const createVnpayUrl = (order, { ipAddress = '127.0.0.1' } = {}) => {
-  const publicUrl = process.env.PUBLIC_URL || 'http://localhost:4005';
+  const publicUrl = process.env.PAYMENT_PUBLIC_URL || 'http://localhost:4009';
   const txnRef = vnpTxnRef(order.order_code);
 
   const params = {
@@ -45,7 +45,7 @@ export const createVnpayUrl = (order, { ipAddress = '127.0.0.1' } = {}) => {
     vnp_Locale: 'vn',
     vnp_OrderInfo: `Thanh toan don hang ${order.order_code}`,
     vnp_OrderType: 'other',
-    vnp_ReturnUrl: `${publicUrl}/api/orders/payments/vnpay/return`,
+    vnp_ReturnUrl: `${publicUrl}/api/payments/vnpay/return`,
     vnp_TxnRef: txnRef,
   };
   if (order.reservation_expires_at) {
@@ -62,8 +62,17 @@ export const createVnpayUrl = (order, { ipAddress = '127.0.0.1' } = {}) => {
  * @returns {{ valid: boolean, txnRef?: string, amount?: number, success?: boolean }}
  */
 export const verifyVnpayQuery = (queryParams) => {
+  if (!vnpayEnabled() || !queryParams || typeof queryParams !== 'object') return { valid: false };
+  if (Object.values(queryParams).some((value) => typeof value !== 'string')) return { valid: false };
   const { vnp_SecureHash, vnp_SecureHashType, ...rest } = queryParams;
-  if (!vnp_SecureHash) return { valid: false };
+  if (!/^[a-f0-9]{128}$/i.test(vnp_SecureHash || '') ||
+      rest.vnp_TmnCode !== process.env.VNPAY_TMN_CODE ||
+      !/^[A-Za-z0-9]{1,100}$/.test(rest.vnp_TxnRef || '') ||
+      !/^\d+$/.test(rest.vnp_Amount || '') ||
+      !Number.isSafeInteger(Number(rest.vnp_Amount)) ||
+      Number(rest.vnp_Amount) % 100 !== 0 ||
+      !/^\d{2}$/.test(rest.vnp_ResponseCode || '') ||
+      !/^\d{2}$/.test(rest.vnp_TransactionStatus || '')) return { valid: false };
 
   const expected = sign(buildSignedQuery(rest));
   const a = Buffer.from(String(vnp_SecureHash).toLowerCase());

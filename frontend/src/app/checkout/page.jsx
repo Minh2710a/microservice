@@ -13,7 +13,7 @@ import FrequentlyBoughtTogether from '@/components/search/FrequentlyBoughtTogeth
 import styles from '@/components/orders/orders.module.css';
 
 const MAX_QTY = 10;
-const PAYMENT_LABEL = { mock: 'Mock payment (demo buttons)', stripe: 'Stripe (test mode)', vnpay: 'VNPay (sandbox)' };
+const PAYMENT_LABEL = { mock: 'Demo payment (no charge)', stripe: 'Card payment with Stripe', vnpay: 'VNPay' };
 
 const newKey = () => crypto.randomUUID();
 
@@ -55,7 +55,7 @@ export default function CheckoutPage() {
   const [loadError, setLoadError] = useState('');
 
   const [addressId, setAddressId] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('mock');
+  const [paymentMethod, setPaymentMethod] = useState('');
 
   // Vouchers
   const [voucherCodes, setVoucherCodes] = useState([]);
@@ -133,7 +133,7 @@ export default function CheckoutPage() {
         if (cfgRes.status === 'fulfilled' && cfgRes.value.data?.config) {
           const cfg = cfgRes.value.data.config;
           setConfig(cfg);
-          setPaymentMethod(cfg.payment_methods.includes('mock') ? 'mock' : cfg.payment_methods[0] || 'mock');
+          setPaymentMethod(cfg.payment_methods[0] || '');
         } else if (cfgRes.status === 'rejected') {
           errors.push(getErrorMessage(cfgRes.reason, 'Unable to reach order-service (:4005).'));
         }
@@ -283,7 +283,7 @@ export default function CheckoutPage() {
     if (!user) return 'Please sign in to place your order.';
     if (items.length === 0) return 'Add at least one product to your cart first.';
     if (!address) return 'Choose a delivery address (add one in Your account first).';
-    if (!paymentMethod) return 'Choose a payment method.';
+    if (!paymentMethod || !config?.payment_methods.includes(paymentMethod)) return 'No payment method is available. Please try again later.';
     return '';
   };
 
@@ -621,6 +621,11 @@ export default function CheckoutPage() {
                       </div>
 
                       <h2 style={{ marginTop: 18 }}>Payment</h2>
+                      {!config?.payment_methods.length && (
+                        <p className={`${styles.notice} ${styles.noticeInfo}`} role="status">
+                          Payments are temporarily unavailable. Please try again later.
+                        </p>
+                      )}
                       {(config?.payment_methods || []).map((method) => (
                         <label key={method} className={styles.radioRow}>
                           <input
@@ -640,7 +645,7 @@ export default function CheckoutPage() {
                         type="button"
                         className={`${styles.btn} ${styles.btnPrimary} ${styles.btnFull}`}
                         onClick={placeOrder}
-                        disabled={placing || items.length === 0}
+                        disabled={placing || items.length === 0 || !config?.payment_methods.includes(paymentMethod)}
                       >
                         {placing ? 'Placing order…' : `Place order · ${formatVnd(total)}`}
                       </button>

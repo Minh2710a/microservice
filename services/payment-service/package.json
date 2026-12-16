@@ -1,0 +1,14 @@
+{
+  "name": "payment-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Payment provider sessions, callbacks and refunds for the Amazon clone",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20.9" },
+  "dependencies": { "dotenv": "^16.4.7", "express": "^4.21.2" }
+}

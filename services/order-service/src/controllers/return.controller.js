@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 import { query, withTransaction } from '../config/db.js';
 import { inventory, InventoryUnavailableError } from '../config/inventoryClient.js';
 import { publish } from '../config/rabbitmq.js';
-import { refundPayment } from '../services/payment/index.js';
+import { refundPayment } from '../config/paymentClient.js';
 import {
   RETURN_REASONS,
   RETURN_WINDOW_DAYS,
@@ -363,6 +363,7 @@ export const sellerReceiveAndRefund = async (req, res) => {
       const parentRes = await client.query('SELECT payment_method, payment_session_id FROM orders WHERE id = $1', [r.parent_order_id]);
       const parent = parentRes.rows[0];
       const refund = await refundPayment({
+        idempotencyKey: `return_${r.id}`,
         method: parent.payment_method,
         sessionId: parent.payment_session_id,
         amount: money(r.refund_amount),
@@ -455,6 +456,7 @@ export const resolveDispute = async (req, res) => {
         const parentRes = await client.query('SELECT payment_method, payment_session_id FROM orders WHERE id = $1', [r.parent_order_id]);
         const parent = parentRes.rows[0];
         refund = await refundPayment({
+          idempotencyKey: `return_${r.id}`,
           method: parent.payment_method,
           sessionId: parent.payment_session_id,
           amount: money(r.refund_amount),

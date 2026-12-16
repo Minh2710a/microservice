@@ -2,13 +2,14 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import orderRoutes from './routes/order.routes.js';
-import { stripeWebhook } from './controllers/order.controller.js';
-import { testDbConnection } from './config/db.js';
+import { query, testDbConnection } from './config/db.js';
 import { testRedisConnection } from './config/redis.js';
 import { startOrderSweeper } from './workers/order.sweeper.js';
 import { startOrderMessaging } from './messaging/order.messaging.js';
 import { startGrpcServer } from './grpc/server.js';
-import { availablePaymentMethods } from './services/payment/index.js';
+import { getPaymentConfig } from './config/paymentClient.js';
+import { createPaymentInternalRouter } from './routes/payment.internal.js';
+import { handlePaymentResult } from './services/order.saga.js';
 
 dotenv.config();
 
@@ -45,10 +46,8 @@ app.use(
   })
 );
 
-// Stripe signs the RAW body: this route must be registered BEFORE express.json()
-app.post('/api/orders/webhooks/stripe', express.raw({ type: 'application/json' }), stripeWebhook);
-
 app.use(express.json());
+app.use('/internal/payments', createPaymentInternalRouter({ query, handlePaymentResult }));
 
 if (process.env.NODE_ENV !== 'production') {
   app.use((req, res, next) => {
@@ -62,12 +61,15 @@ app.get('/health', (req, res) => {
 });
 
 app.get('/api/orders/health', async (req, res) => {
-  const [dbOk, redisOk] = await Promise.all([testDbConnection(), testRedisConnection()]);
+  const [dbOk, redisOk, paymentConfig] = await Promise.all([
+    testDbConnection(), testRedisConnection(), getPaymentConfig().catch(() => null),
+  ]);
   res.status(200).json({
     status: 'ok',
     service: 'order-service',
-    paymentMethods: availablePaymentMethods(),
+    paymentMethods: paymentConfig?.payment_methods || [],
     connections: {
+      paymentService: paymentConfig ? 'connected' : 'disconnected_or_not_configured',
       neonDb: dbOk ? 'connected' : 'disconnected_or_not_configured',
       upstashRedis: redisOk ? 'connected' : 'disconnected_or_not_configured',
     },
@@ -89,7 +91,7 @@ app.listen(PORT, async () => {
   console.log(`===============================================`);
   console.log(`🚀 [order-service] running on http://localhost:${PORT}`);
   console.log(`🌐 CORS enabled for: ${CLIENT_URL}`);
-  console.log(`💳 Payment methods: ${availablePaymentMethods().join(', ') || 'none'}`);
+  console.log(`Payment service: ${process.env.PAYMENT_SERVICE_URL || 'http://localhost:4009'}`);
   console.log(`===============================================`);
 
   await testDbConnection();

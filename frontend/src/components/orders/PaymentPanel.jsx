@@ -61,7 +61,7 @@ export default function PaymentPanel({ order, demoEnabled, onChange }) {
 
       {error && <div className={`${styles.notice} ${styles.noticeError}`} role="alert">{error}</div>}
 
-      {order.payment_url && (
+      {order.payment_url && !late && !busy && (
         <a className={`${styles.btn} ${styles.btnPrimary} ${styles.btnFull}`} href={order.payment_url}>
           Pay with {order.payment_method === 'stripe' ? 'Stripe' : 'VNPay'} →
         </a>
@@ -69,7 +69,7 @@ export default function PaymentPanel({ order, demoEnabled, onChange }) {
 
       {order.payment_method === 'mock' && demoEnabled && (
         <div className={styles.btnRow}>
-          <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!!busy} onClick={() => pay('success')}>
+          <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} disabled={!!busy || late} onClick={() => pay('success')}>
             {busy === 'success' ? 'Paying…' : 'Mock: payment succeeded'}
           </button>
           <button type="button" className={`${styles.btn} ${styles.btnDanger}`} disabled={!!busy} onClick={() => pay('failed')}>

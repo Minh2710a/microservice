@@ -1,6 +1,6 @@
 import { inventory, InventoryUnavailableError } from '../config/inventoryClient.js';
 import { shippingFor } from '../services/order.saga.js';
-import { mockEnabled } from '../services/payment/index.js';
+import { mockEnabled } from '../config/demo.js';
 import {
   previewVouchers,
   listAvailableVouchers,

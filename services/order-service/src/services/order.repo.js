@@ -12,6 +12,8 @@ const serializeOrder = (o) => ({
   total_amount: money(o.total_amount),
   currency: o.currency,
   payment_method: o.payment_method,
+  payment_received_at: o.payment_received_at,
+  payment_review_required: Boolean(o.payment_review_required),
   payment_url: o.payment_url,
   reservation_expires_at: o.reservation_expires_at,
   shipping_address: o.shipping_address,

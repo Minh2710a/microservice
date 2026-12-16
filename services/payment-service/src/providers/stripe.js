@@ -5,17 +5,18 @@ const SIGNATURE_TOLERANCE_SECONDS = 300;
 
 const clientUrl = () => process.env.CLIENT_URL || 'http://localhost:3000';
 
-export const stripeEnabled = () => Boolean(process.env.STRIPE_SECRET_KEY);
+export const stripeEnabled = () => Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
 
 /**
- * Create a Stripe Checkout Session (test mode) for an order.
+ * Create a Stripe Checkout Session for an order.
  * VND is a zero-decimal currency in Stripe, so the amount is sent as-is.
  * Uses the REST API directly (no SDK dependency).
  */
 export const createStripeSession = async (order) => {
   const params = new URLSearchParams();
   params.set('mode', 'payment');
-  params.set('success_url', `${clientUrl()}/orders/${order.id}?payment=success`);
+  params.set('payment_method_types[0]', 'card');
+  params.set('success_url', `${clientUrl()}/orders/${order.id}?payment=pending`);
   params.set('cancel_url', `${clientUrl()}/orders/${order.id}?payment=cancelled`);
   params.set('client_reference_id', order.id);
   params.set('metadata[order_id]', order.id);
@@ -29,14 +30,17 @@ export const createStripeSession = async (order) => {
     headers: {
       Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
       'Content-Type': 'application/x-www-form-urlencoded',
+      'Idempotency-Key': `checkout_${order.id}`,
     },
     body: params,
+    signal: AbortSignal.timeout(10000),
   });
 
   const data = await response.json();
   if (!response.ok) {
     throw new Error(`Stripe error: ${data?.error?.message || response.status}`);
   }
+  if (!data.id || !data.url) throw new Error('Stripe did not return a checkout session');
   return { sessionId: data.id, url: data.url };
 };
 
@@ -48,7 +52,7 @@ export const createStripeSession = async (order) => {
 export const verifyStripeWebhook = (rawBody, signatureHeader) => {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) throw new Error('STRIPE_WEBHOOK_SECRET is not configured');
-  if (!signatureHeader) throw new Error('Missing Stripe-Signature header');
+  if (typeof signatureHeader !== 'string' || !signatureHeader) throw new Error('Missing Stripe-Signature header');
 
   const parts = Object.fromEntries(
     signatureHeader.split(',').map((part) => {
@@ -62,7 +66,9 @@ export const verifyStripeWebhook = (rawBody, signatureHeader) => {
     .filter((part) => part.trim().startsWith('v1='))
     .map((part) => part.trim().slice(3));
 
-  if (!timestamp || signatures.length === 0) throw new Error('Malformed Stripe-Signature header');
+  if (!/^\d+$/.test(timestamp || '') || !Number.isSafeInteger(Number(timestamp)) || signatures.length === 0) {
+    throw new Error('Malformed Stripe-Signature header');
+  }
   if (Math.abs(Date.now() / 1000 - Number(timestamp)) > SIGNATURE_TOLERANCE_SECONDS) {
     throw new Error('Stripe webhook timestamp outside the tolerance window');
   }
@@ -102,13 +108,14 @@ export const interpretStripeEvent = (event) => {
  * Refund a paid Stripe Checkout Session (full or partial, for a cancelled sub-order).
  * Looks up the session's payment_intent first, then issues a Stripe Refund for `amount` (VND).
  */
-export const refundStripeSession = async ({ sessionId, amount, reason }) => {
+export const refundStripeSession = async ({ sessionId, amount, reason, idempotencyKey }) => {
   if (!stripeEnabled() || !sessionId) {
     return { status: 'REFUND_PENDING', refundId: null, message: 'Stripe secret key or session id missing; refund queued.' };
   }
 
   const sessionRes = await fetch(`${STRIPE_API}/${encodeURIComponent(sessionId)}`, {
     headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}` },
+    signal: AbortSignal.timeout(5000),
   });
   const sessionData = await sessionRes.json();
   const paymentIntent = sessionData?.payment_intent;
@@ -127,8 +134,10 @@ export const refundStripeSession = async ({ sessionId, amount, reason }) => {
     headers: {
       Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
       'Content-Type': 'application/x-www-form-urlencoded',
+      'Idempotency-Key': idempotencyKey,
     },
     body: params,
+    signal: AbortSignal.timeout(10000),
   });
   const refundData = await refundRes.json();
   if (!refundRes.ok) {

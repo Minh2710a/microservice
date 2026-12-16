@@ -1,3 +1,7 @@
+# Payment service startup update
+
+Start the separate payment service with `npm run payment:dev` (port 4009), in addition to the services below. Copy `services/payment-service/.env.example` to `.env`, configure the same `PAYMENT_INTERNAL_API_KEY` in order-service and payment-service, and keep provider credentials in payment-service. Check `http://localhost:4009/api/payments/health`. See [PAYMENT.md](PAYMENT.md) for callbacks and tests.
+
 # Hướng Dẫn Kiểm Thử Chi Tiết (Toàn Bộ 9 Features: 1 → 9)
 
 Tài liệu này hướng dẫn từng bước cách khởi chạy và kiểm thử đầy đủ **9 phân hệ (Feature 1 đến Feature 9)** của dự án Amazon Clone Microservices, kèm **Tiêu chí đạt yêu cầu (Acceptance Criteria)** cụ thể cho từng kịch bản. Nếu bước nào không đạt, bạn chỉ cần báo lại **Mã kịch bản** (ví dụ: `F2-TC2`, `F4-TC1`, `F5-TC3`) để kiểm tra và sửa ngay.

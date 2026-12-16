@@ -1,3 +1,7 @@
+# Payment service boundary
+
+`payment-service` (HTTP 4009) owns provider sessions, signature verification, mock payments and refunds. `order-service` (HTTP 4005) calls it over authenticated HTTP; verified results return through the order service's internal payment API. Order and reservation state remains in the order database. Payment-service has no database access and deploys independently. See [PAYMENT.md](PAYMENT.md) for the API contract.
+
 # Tài Liệu Kiến Trúc & Giải Thích Chi Tiết Phân Hệ 1 (Auth, User & Bảo Mật)
 
 > **Mục đích tài liệu:** Phân tích 100% luồng hoạt động thực tế của hệ thống hiện tại (từ giao diện **Frontend Next.js**, qua **API / Middleware / Controller của `auth-service`**, xuống tới **NeonDB PostgreSQL** và **Upstash Redis / Lua Scripts**) cho toàn bộ các tính năng thuộc **Phân hệ 1** trong `plan.md`.

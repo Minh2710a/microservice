@@ -1,3 +1,7 @@
+# Payment support
+
+Stripe, VNPay and development mock payments run in the separate **`services/payment-service`** (port **4009**), connected to order-service over authenticated HTTP. Run `npm run payment:dev` and see [PAYMENT.md](PAYMENT.md) for configuration, the required order database migration, callback setup and tests.
+
 # Catalog update
 
 Phân hệ sản phẩm đã được bổ sung. Xem **[CATALOG.md](CATALOG.md)** để cài đặt, cấu hình Atlas/Redis/R2, cấp role và chạy demo.

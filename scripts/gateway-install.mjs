@@ -11,6 +11,7 @@ const SERVICE_DIRS = {
   search: 'services/search-service',
   cart: 'services/cart-service',
   order: 'services/order-service',
+  payment: 'services/payment-service',
   review: 'services/review-service',
   notification: 'services/notification-service',
   inventory: 'services/inventory-service',

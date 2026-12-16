@@ -29,6 +29,9 @@
     "order:dev": "npm --prefix services/order-service run dev",
     "order:start": "npm --prefix services/order-service run start",
     "order:init-db": "npm --prefix services/order-service run init-db",
+    "payment:dev": "npm --prefix services/payment-service run dev",
+    "payment:start": "npm --prefix services/payment-service start",
+    "payment:test": "node --experimental-test-module-mocks --test --test-isolation=none services/payment-service/test/*.test.js services/order-service/test/*.test.js",
     "frontend:dev": "npm --prefix frontend run dev",
     "frontend:build": "npm --prefix frontend run build",
     "frontend:start": "npm --prefix frontend run start",
@@ -37,6 +40,6 @@
     "catalog:start": "npm --prefix services/catalog-service start",
     "catalog:seed": "npm --prefix services/catalog-service run seed",
     "catalog:test": "npm --prefix services/catalog-service test",
-    "install:all": "npm install && npm --prefix services/auth-service install && npm --prefix services/catalog-service install && npm --prefix services/search-service install && npm --prefix services/cart-service install && npm --prefix services/inventory-service install && npm --prefix services/order-service install && npm --prefix services/review-service install && npm --prefix services/notification-service install && npm --prefix frontend install"
+    "install:all": "npm install && npm --prefix services/auth-service install && npm --prefix services/catalog-service install && npm --prefix services/search-service install && npm --prefix services/cart-service install && npm --prefix services/inventory-service install && npm --prefix services/order-service install && npm --prefix services/payment-service install && npm --prefix services/review-service install && npm --prefix services/notification-service install && npm --prefix frontend install"
   }
 }

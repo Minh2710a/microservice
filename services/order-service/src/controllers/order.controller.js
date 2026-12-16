@@ -2,7 +2,6 @@ import { query } from '../config/db.js';
 import { InventoryUnavailableError } from '../config/inventoryClient.js';
 import {
   placeOrder,
-  handlePaymentResult,
   cancelOrder,
   expireOrder,
   SHIPPING_FEE,
@@ -12,16 +11,14 @@ import {
 import { getOrderDetail, listOrders } from '../services/order.repo.js';
 import { claimKey, completeKey, releaseKey, hashRequest, IDEMPOTENCY_KEY_REGEX } from '../services/idempotency.service.js';
 import { normalizeVoucherCodes } from '../services/voucher.service.js';
-import { availablePaymentMethods, isPaymentMethodAvailable, mockEnabled } from '../services/payment/index.js';
-import { verifyStripeWebhook, interpretStripeEvent } from '../services/payment/stripe.js';
-import { verifyVnpayQuery } from '../services/payment/vnpay.js';
+import { getPaymentConfig, simulatePayment, PaymentUnavailableError } from '../config/paymentClient.js';
+import { mockEnabled } from '../config/demo.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PHONE_REGEX = /^\+?[0-9][0-9\s.-]{7,19}$/;
 const MAX_DISTINCT_SKUS = 20;
 const MAX_QTY_PER_SKU = 10;
 
-const clientUrl = () => process.env.CLIENT_URL || 'http://localhost:3000';
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const demoEnabled = () => mockEnabled();
 
@@ -33,6 +30,9 @@ const inventoryDown = (res) =>
   });
 
 const serverError = (res, error, label) => {
+  if (error instanceof PaymentUnavailableError) {
+    return res.status(503).json({ success: false, code: 'PAYMENT_UNAVAILABLE', message: 'Payment service is temporarily unavailable. Please try again.' });
+  }
   if (error instanceof InventoryUnavailableError) {
     console.error(`[${label}] ${error.message}`);
     return inventoryDown(res);
@@ -46,7 +46,7 @@ const serverError = (res, error, label) => {
 /* ------------------------------------------------------------------ */
 
 /** Returns { errors, value } with items merged and the address normalised (fixed key order). */
-const validateCheckout = (body = {}) => {
+const validateCheckout = (body = {}, paymentMethods = []) => {
   const errors = {};
 
   // ---- items ----
@@ -72,9 +72,9 @@ const validateCheckout = (body = {}) => {
   }
 
   // ---- payment method ----
-  const paymentMethod = text(body.payment_method) || 'mock';
-  if (!isPaymentMethodAvailable(paymentMethod)) {
-    errors.payment_method = `Payment method "${paymentMethod}" is not available. Available: ${availablePaymentMethods().join(', ')}.`;
+  const paymentMethod = text(body.payment_method);
+  if (!paymentMethods.includes(paymentMethod)) {
+    errors.payment_method = `Payment method "${paymentMethod}" is not available. Available: ${paymentMethods.join(', ')}.`;
   }
 
   // ---- shipping address snapshot (the customer picks one from the auth-service address book) ----
@@ -117,18 +117,22 @@ const validateCheckout = (body = {}) => {
 /* ------------------------------------------------------------------ */
 
 /** GET /api/orders/config */
-export const getConfig = (req, res) =>
-  res.status(200).json({
-    success: true,
-    config: {
-      currency: 'VND',
-      shipping_fee: SHIPPING_FEE,
-      free_shipping_threshold: FREE_SHIPPING_THRESHOLD,
-      reservation_ttl_seconds: RESERVATION_TTL_SECONDS,
-      payment_methods: availablePaymentMethods(),
-      demo_enabled: demoEnabled(),
-    },
-  });
+export const getConfig = async (req, res) => {
+  try {
+    const paymentConfig = await getPaymentConfig();
+    return res.status(200).json({
+      success: true,
+      config: {
+        currency: 'VND',
+        shipping_fee: SHIPPING_FEE,
+        free_shipping_threshold: FREE_SHIPPING_THRESHOLD,
+        reservation_ttl_seconds: RESERVATION_TTL_SECONDS,
+        payment_methods: paymentConfig.payment_methods.filter((method) => method !== 'mock' || demoEnabled()),
+        demo_enabled: demoEnabled() && paymentConfig.demo_enabled,
+      },
+    });
+  } catch (error) { return serverError(res, error, 'Payment Config'); }
+};
 
 /**
  * POST /api/orders/checkout        Header: Idempotency-Key: <uuid>
@@ -149,7 +153,10 @@ export const checkout = async (req, res) => {
     });
   }
 
-  const { errors, value } = validateCheckout(req.body);
+  let paymentConfig;
+  try { paymentConfig = await getPaymentConfig(); }
+  catch (error) { return serverError(res, error, 'Payment Config'); }
+  const { errors, value } = validateCheckout(req.body, paymentConfig.payment_methods.filter((method) => method !== 'mock' || demoEnabled()));
   if (Object.keys(errors).length > 0) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Please correct your order.', errors });
   }
@@ -226,7 +233,7 @@ export const getOrder = async (req, res) => {
 
 /**
  * POST /api/orders/:orderId/pay   { outcome: 'success' | 'failed' }
- * Mock payment only (the demo buttons). Real gateways call the webhook / return URLs below.
+ * Ownership is verified here; payment-service processes the mock result.
  */
 export const payOrder = async (req, res) => {
   const { orderId } = req.params;
@@ -239,13 +246,13 @@ export const payOrder = async (req, res) => {
   }
 
   try {
-    const owned = await query('SELECT payment_method FROM orders WHERE id = $1 AND user_id = $2', [orderId, req.user.userId]);
+    const owned = await query('SELECT id, payment_method, payment_session_id, total_amount, currency FROM orders WHERE id = $1 AND user_id = $2', [orderId, req.user.userId]);
     if (owned.rowCount === 0) return res.status(404).json({ success: false, message: 'Order not found.' });
     if (owned.rows[0].payment_method !== 'mock') {
       return res.status(400).json({ success: false, code: 'NOT_MOCK_PAYMENT', message: 'This order is paid through its payment gateway.' });
     }
 
-    const result = await handlePaymentResult({ orderId, userId: req.user.userId, outcome });
+    const result = await simulatePayment(owned.rows[0], outcome);
     return res.status(result.statusCode).json(result.body);
   } catch (error) {
     return serverError(res, error, 'PayOrder Controller Error');
@@ -285,82 +292,3 @@ export const demoExpire = async (req, res) => {
   }
 };
 
-/* ------------------------------------------------------------------ */
-/* Payment gateway callbacks (public routes, authenticated by signature) */
-/* ------------------------------------------------------------------ */
-
-/** POST /api/orders/webhooks/stripe  (raw body, see index.js) */
-export const stripeWebhook = async (req, res) => {
-  let event;
-  try {
-    event = verifyStripeWebhook(req.body.toString('utf8'), req.headers['stripe-signature']);
-  } catch (error) {
-    console.warn(`[Stripe Webhook] Rejected: ${error.message}`);
-    return res.status(400).json({ success: false, message: 'Invalid signature.' });
-  }
-
-  const decision = interpretStripeEvent(event);
-  if (!decision || !UUID_REGEX.test(decision.orderId)) return res.status(200).json({ received: true });
-
-  try {
-    if (decision.outcome === 'success') {
-      // Never trust the event blindly: the amount paid must match the order total
-      const order = await query('SELECT total_amount FROM orders WHERE id = $1', [decision.orderId]);
-      const paid = Number(event.data.object.amount_total);
-      if (order.rowCount === 0 || Math.round(Number(order.rows[0].total_amount)) !== paid) {
-        console.error(`[Stripe Webhook] Amount mismatch for order ${decision.orderId} (paid ${paid})`);
-        return res.status(200).json({ received: true });
-      }
-    }
-
-    const result = await handlePaymentResult(decision);
-    if (result.statusCode >= 400) {
-      console.warn(`[Stripe Webhook] Order ${decision.orderId}: ${result.body.code || result.statusCode}`);
-    }
-    // 200 even for business refusals so Stripe stops retrying; 5xx (below) makes it retry
-    return res.status(200).json({ received: true });
-  } catch (error) {
-    return serverError(res, error, 'StripeWebhook Controller Error');
-  }
-};
-
-/** Shared by the VNPay return URL (browser) and IPN (server to server). */
-const processVnpay = async (queryParams) => {
-  const verified = verifyVnpayQuery(queryParams);
-  if (!verified.valid) return { code: '97', message: 'Invalid signature' };
-
-  const order = await query('SELECT id, total_amount FROM orders WHERE payment_session_id = $1', [verified.txnRef]);
-  if (order.rowCount === 0) return { code: '01', message: 'Order not found' };
-
-  const orderId = order.rows[0].id;
-  if (Math.round(Number(order.rows[0].total_amount)) !== verified.amount) {
-    return { code: '04', message: 'Invalid amount', orderId };
-  }
-
-  const outcome = verified.success ? 'success' : 'failed';
-  const result = await handlePaymentResult({ orderId, outcome });
-  return { code: '00', message: 'Confirm Success', orderId, outcome, httpStatus: result.statusCode };
-};
-
-/** GET /api/orders/payments/vnpay/return - the customer's browser comes back from VNPay. */
-export const vnpayReturn = async (req, res) => {
-  try {
-    const result = await processVnpay(req.query);
-    if (!result.orderId) return res.redirect(`${clientUrl()}/orders?payment=invalid`);
-    return res.redirect(`${clientUrl()}/orders/${result.orderId}?payment=${result.outcome || 'failed'}`);
-  } catch (error) {
-    console.error('[VNPay Return] error:', error.message);
-    return res.redirect(`${clientUrl()}/orders?payment=error`);
-  }
-};
-
-/** GET /api/orders/payments/vnpay/ipn - server to server notification. */
-export const vnpayIpn = async (req, res) => {
-  try {
-    const result = await processVnpay(req.query);
-    return res.status(200).json({ RspCode: result.code, Message: result.message });
-  } catch (error) {
-    console.error('[VNPay IPN] error:', error.message);
-    return res.status(200).json({ RspCode: '99', Message: 'Unknown error' });
-  }
-};

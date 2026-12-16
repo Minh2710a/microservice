@@ -19,6 +19,7 @@ const SERVICES = {
     prefixes: ['/api/notifications', '/internal/events'],
   },
   inventory: { dir: 'services/inventory-service', port: 4008, prefixes: ['/api/inventory'] },
+  payment: { dir: 'services/payment-service', port: 4009, prefixes: ['/api/payments'] },
 };
 
 const rawList = (process.env.GATEWAY_SERVICES || Object.keys(SERVICES).join(','))
@@ -52,6 +53,7 @@ const startChild = (name) => {
     ...(name === 'search' ? { MONGODB_DB: process.env.SEARCH_MONGODB_DB || 'catalog' } : {}),
     ...(name === 'review' ? { MONGODB_DB: process.env.REVIEW_MONGODB_DB || 'amazon_clone' } : {}),
     ...(name === 'inventory' ? { GRPC_PORT: process.env.INVENTORY_GRPC_PORT || '50054' } : {}),
+    ...(name === 'payment' && process.env.PAYMENT_NODE_ENV ? { NODE_ENV: process.env.PAYMENT_NODE_ENV } : {}),
     ...(name === 'order'
       ? {
           GRPC_PORT: process.env.ORDER_GRPC_PORT || '50055',
@@ -67,6 +69,8 @@ const startChild = (name) => {
     // Default internal URLs for co-located services; explicit env vars still win
     INVENTORY_GRPC_URL: process.env.INVENTORY_GRPC_URL || '127.0.0.1:50054',
     ORDER_GRPC_URL: process.env.ORDER_GRPC_URL || '127.0.0.1:50055',
+    PAYMENT_SERVICE_URL: process.env.PAYMENT_SERVICE_URL || 'http://127.0.0.1:4009',
+    ORDER_SERVICE_URL: process.env.ORDER_SERVICE_URL || 'http://127.0.0.1:4005',
     NOTIFICATION_SERVICE_URL: process.env.NOTIFICATION_SERVICE_URL || 'http://127.0.0.1:4007',
     ...svcOverrides,
   };

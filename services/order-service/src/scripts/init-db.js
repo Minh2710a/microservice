@@ -53,6 +53,13 @@ const initDb = async () => {
     `);
     console.log('[Order Migration] "orders" table ready');
 
+    await pool.query(`
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_received_at TIMESTAMPTZ;
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_review_required BOOLEAN NOT NULL DEFAULT FALSE;
+      CREATE INDEX IF NOT EXISTS idx_orders_payment_review
+        ON orders (created_at) WHERE payment_review_required = TRUE;
+    `);
+
     // Sub-orders: the parent order automatically split per seller
     await pool.query(`
       CREATE TABLE IF NOT EXISTS sub_orders (

@@ -1,7 +1,7 @@
 import { query, withTransaction } from '../config/db.js';
 import { inventory, InventoryUnavailableError } from '../config/inventoryClient.js';
 import { publish } from '../config/rabbitmq.js';
-import { refundPayment } from '../services/payment/index.js';
+import { refundPayment } from '../config/paymentClient.js';
 import {
   PAID_SUB_STATUSES,
   SELLER_VISIBLE_STATUSES,
@@ -258,6 +258,7 @@ export const updateSubOrderStatus = async (req, res) => {
         ]);
         const parent = parentRes.rows[0];
         refund = await refundPayment({
+          idempotencyKey: `cancel_${sub.id}`,
           method: parent.payment_method,
           sessionId: parent.payment_session_id,
           amount: money(sub.total_amount),

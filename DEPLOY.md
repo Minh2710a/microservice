@@ -1,3 +1,7 @@
+# Payment service deployment update
+
+Commerce now includes `payment-service` on port 4009. Add `payment` to `GATEWAY_SERVICES`, configure `PAYMENT_INTERNAL_API_KEY`, and set gateway credentials on payment-service. Public callbacks use `/api/payments/*`; see [PAYMENT.md](PAYMENT.md). Use `NODE_ENV=production` for both order and payment in production; the staging overrides below are only for the existing demo.
+
 # Hướng dẫn Deploy Full Microservices (Supabase + MongoDB Atlas + Upstash Redis + Railway Free + Vercel)
 
 ## Kiến trúc 2 Slot Railway Free (Gateway Mode — đủ 8 Microservices)
@@ -6,7 +10,7 @@ Vì Railway gói Free giới hạn tối đa **3 service slots**, dự án cung 
 
 - **Slot 1 (`Core`): `GATEWAY_SERVICES=auth,catalog,search,cart`**
   - Phục vụ `/api/auth/*`, `/api/catalog/*`, `/api/search/*`, `/api/cart/*`.
-- **Slot 2 (`Commerce`): `GATEWAY_SERVICES=inventory,order,review,notification`**
+- **Slot 2 (`Commerce`): `GATEWAY_SERVICES=inventory,order,review,notification,payment`**
   - Phục vụ `/api/inventory/*`, `/api/orders/*`, `/api/reviews/*`, `/api/notifications/*`, `/internal/events`.
   - 4 dịch vụ này gọi gRPC (`127.0.0.1:50054`, `127.0.0.1:50055`) và `/internal/events` (`http://127.0.0.1:4007`) trực tiếp với nhau trong cùng container.
 
@@ -56,11 +60,15 @@ INVENTORY_GRPC_URL="<private-domain-slot-2>.railway.internal:50054"
 ```env
 NODE_ENV="production"
 ORDER_NODE_ENV="staging"
+PAYMENT_NODE_ENV="staging"
 ENABLE_DEMO_ENDPOINTS="true"
 TRUST_PROXY="1"
-GATEWAY_SERVICES="inventory,order,review,notification"
+GATEWAY_SERVICES="inventory,order,review,notification,payment"
 CLIENT_URL="https://microservice-amazon.vercel.app"
-PUBLIC_URL="https://<domain-slot-2>.up.railway.app"
+PAYMENT_PUBLIC_URL="https://<domain-slot-2>.up.railway.app"
+PAYMENT_INTERNAL_API_KEY="<random shared secret of at least 32 characters>"
+PAYMENT_SERVICE_URL="http://127.0.0.1:4009"
+ORDER_SERVICE_URL="http://127.0.0.1:4005"
 DATABASE_URL="<Supabase Shared Pooler URI>"
 MONGODB_URI="<MongoDB Atlas URI>"
 UPSTASH_REDIS_URL="<Upstash Redis URI>"
