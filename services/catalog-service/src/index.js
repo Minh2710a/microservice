@@ -3,9 +3,15 @@ import { db, redis, mongo, connect, indexes } from './config/db.js';
 import { createCache } from './services/cache.js';
 import { createMedia } from './services/media.js';
 import { createApp } from './app.js';
+import { runCatalogSeed } from './scripts/seed.js';
 try {
   await connect();
   await indexes();
+  const productCount = await db.collection('products').countDocuments();
+  if (productCount < 10) {
+    console.log(`[catalog-service] Found ${productCount} product(s) — auto-seeding unified catalog...`);
+    await runCatalogSeed(db, redis, env);
+  }
   const cache = createCache(redis, { ttl: env.CACHE_TTL_SECONDS });
   const media = createMedia(env, db, cache);
   const app = createApp({ db, redis, env, cache, media });

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { env } from '../config/env.js';
 import { db, mongo, redis, connect, indexes } from '../config/db.js';
 import { createCache } from '../services/cache.js';
@@ -514,10 +516,7 @@ const CATALOG_ITEMS = [
   },
 ];
 
-try {
-  await connect();
-  await indexes();
-
+export async function runCatalogSeed(targetDb = db, targetRedis = redis, targetEnv = env) {
   const pElec = `,${CAT.electronics},`;
   const pGourmet = `,${CAT.gourmet},`;
   const catPaths = {
@@ -686,22 +685,35 @@ try {
   });
 
   // Clean up legacy demo-offer-* / old seed SKUs that collide on unique barcode
-  await db.collection('offers').deleteMany({ _id: { $regex: '^demo-offer-' } });
-  await db.collection('skus').deleteMany({ barcode: { $regex: '^DEMO-' } });
+  await targetDb.collection('offers').deleteMany({ _id: { $regex: '^demo-offer-' } });
+  await targetDb.collection('skus').deleteMany({ barcode: { $regex: '^DEMO-' } });
 
   for (const [collection, docs] of Object.entries({ categories, sellers, products, skus, offers })) {
-    for (const doc of docs) {
-      await db.collection(collection).updateOne({ _id: doc._id }, { $set: doc }, { upsert: true });
-    }
+    if (!docs.length) continue;
+    await targetDb.collection(collection).bulkWrite(
+      docs.map((doc) => ({
+        updateOne: { filter: { _id: doc._id }, update: { $set: doc }, upsert: true },
+      })),
+      { ordered: false }
+    );
   }
 
-  const cache = createCache(redis);
-  for (const p of products) {
-    await cache.invalidate(p._id);
-  }
+  const cache = createCache(targetRedis);
+  await Promise.allSettled(products.map((p) => cache.invalidate(p._id)));
   console.log(
-    `Catalog seed ready: ${categories.length} categories, ${products.length} SPUs, ${skus.length} SKUs, ${offers.length} offers (currency=${env.CATALOG_CURRENCY})`
+    `Catalog seed ready: ${categories.length} categories, ${products.length} SPUs, ${skus.length} SKUs, ${offers.length} offers (currency=${targetEnv.CATALOG_CURRENCY})`
   );
-} finally {
-  await Promise.allSettled([mongo.close(), redis.quit()]);
+}
+
+const isDirectRun =
+  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  try {
+    await connect();
+    await indexes();
+    await runCatalogSeed(db, redis, env);
+  } finally {
+    await Promise.allSettled([mongo.close(), redis.quit()]);
+  }
 }
