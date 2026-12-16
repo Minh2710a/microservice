@@ -516,7 +516,7 @@ const CATALOG_ITEMS = [
   },
 ];
 
-export async function runCatalogSeed(targetDb = db, targetRedis = redis, targetEnv = env) {
+export async function runCatalogSeed(targetDb = db, targetRedis = redis, targetEnv = env, { resetLegacy = false } = {}) {
   const pElec = `,${CAT.electronics},`;
   const pGourmet = `,${CAT.gourmet},`;
   const catPaths = {
@@ -685,8 +685,13 @@ export async function runCatalogSeed(targetDb = db, targetRedis = redis, targetE
   });
 
   // Clean up legacy demo-offer-* / old seed SKUs that collide on unique barcode
-  await targetDb.collection('offers').deleteMany({ _id: { $regex: '^demo-offer-' } });
-  await targetDb.collection('skus').deleteMany({ barcode: { $regex: '^DEMO-' } });
+  if (resetLegacy) {
+    await targetDb.collection('offers').deleteMany({});
+    await targetDb.collection('skus').deleteMany({});
+  } else {
+    await targetDb.collection('offers').deleteMany({ _id: { $regex: '^demo-offer-' } });
+    await targetDb.collection('skus').deleteMany({ barcode: { $regex: '^DEMO-' } });
+  }
 
   for (const [collection, docs] of Object.entries({ categories, sellers, products, skus, offers })) {
     if (!docs.length) continue;
