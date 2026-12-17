@@ -1,6 +1,11 @@
-# Payment service startup update
+# Khởi động dịch vụ thanh toán
 
-Start the separate payment service with `npm run payment:dev` (port 4009), in addition to the services below. Copy `services/payment-service/.env.example` to `.env`, configure the same `PAYMENT_INTERNAL_API_KEY` in order-service and payment-service, and keep provider credentials in payment-service. Check `http://localhost:4009/api/payments/health`. See [PAYMENT.md](PAYMENT.md) for callbacks and tests.
+1. Sao chép `services/payment-service/.env.example` thành `.env` trong cùng thư mục.
+2. Đặt cùng một giá trị cho `PAYMENT_INTERNAL_API_KEY` trong `order-service` và `payment-service`. Chỉ lưu thông tin xác thực của Stripe và VNPay trong `payment-service`.
+3. Ngoài các dịch vụ bên dưới, chạy thêm `npm run payment:dev` để khởi động `payment-service` trên cổng **4009**.
+4. Truy cập `http://localhost:4009/api/payments/health` để kiểm tra trạng thái dịch vụ.
+
+Xem [hướng dẫn thanh toán](PAYMENT.md) để cấu hình việc nhận kết quả từ cổng thanh toán và chạy kiểm thử.
 
 # Hướng Dẫn Kiểm Thử Chi Tiết (Toàn Bộ 9 Features: 1 → 9)
 

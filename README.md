@@ -1,6 +1,8 @@
-# Payment support
+# Dịch vụ thanh toán
 
-Stripe, VNPay and development mock payments run in the separate **`services/payment-service`** (port **4009**), connected to order-service over authenticated HTTP. Run `npm run payment:dev` and see [PAYMENT.md](PAYMENT.md) for configuration, the required order database migration, callback setup and tests.
+Dịch vụ **`services/payment-service`** chạy trên cổng **4009**, hỗ trợ Stripe, VNPay và thanh toán giả lập trong môi trường phát triển. Dịch vụ này giao tiếp với `order-service` qua HTTP có xác thực.
+
+Xem [hướng dẫn thanh toán](PAYMENT.md) để cấu hình dịch vụ, cập nhật cơ sở dữ liệu đơn hàng (bắt buộc), đăng ký URL nhận kết quả thanh toán và chạy kiểm thử. Sau khi cấu hình, chạy `npm run payment:dev` để khởi động dịch vụ.
 
 # Catalog update
 

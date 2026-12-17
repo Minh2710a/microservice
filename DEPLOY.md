@@ -1,6 +1,8 @@
-# Payment service deployment update
+# Triển khai dịch vụ thanh toán
 
-Commerce now includes `payment-service` on port 4009. Add `payment` to `GATEWAY_SERVICES`, configure `PAYMENT_INTERNAL_API_KEY`, and set gateway credentials on payment-service. Public callbacks use `/api/payments/*`; see [PAYMENT.md](PAYMENT.md). Use `NODE_ENV=production` for both order and payment in production; the staging overrides below are only for the existing demo.
+Nhóm Commerce có thêm `payment-service` chạy trên cổng **4009**. Thêm `payment` vào `GATEWAY_SERVICES`, cấu hình khóa dùng chung `PAYMENT_INTERNAL_API_KEY` và khai báo thông tin xác thực của các cổng thanh toán trong `payment-service`. Các URL công khai để nhận kết quả thanh toán có dạng `/api/payments/*`. Xem chi tiết trong [hướng dẫn thanh toán](PAYMENT.md).
+
+Khi triển khai chính thức, đặt `NODE_ENV=production` cho cả `order-service` và `payment-service`. Các thiết lập `staging` bên dưới chỉ dành cho bản demo hiện tại.
 
 # Hướng dẫn Deploy Full Microservices (Supabase + MongoDB Atlas + Upstash Redis + Railway Free + Vercel)
 
@@ -66,7 +68,7 @@ TRUST_PROXY="1"
 GATEWAY_SERVICES="inventory,order,review,notification,payment"
 CLIENT_URL="https://microservice-amazon.vercel.app"
 PAYMENT_PUBLIC_URL="https://<domain-slot-2>.up.railway.app"
-PAYMENT_INTERNAL_API_KEY="<random shared secret of at least 32 characters>"
+PAYMENT_INTERNAL_API_KEY="<khóa bí mật dùng chung được tạo ngẫu nhiên, tối thiểu 32 ký tự>"
 PAYMENT_SERVICE_URL="http://127.0.0.1:4009"
 ORDER_SERVICE_URL="http://127.0.0.1:4005"
 DATABASE_URL="<Supabase Shared Pooler URI>"

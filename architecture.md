@@ -1,6 +1,8 @@
-# Payment service boundary
+# Phạm vi trách nhiệm của dịch vụ thanh toán
 
-`payment-service` (HTTP 4009) owns provider sessions, signature verification, mock payments and refunds. `order-service` (HTTP 4005) calls it over authenticated HTTP; verified results return through the order service's internal payment API. Order and reservation state remains in the order database. Payment-service has no database access and deploys independently. See [PAYMENT.md](PAYMENT.md) for the API contract.
+`payment-service` (cổng HTTP 4009) quản lý phiên thanh toán với Stripe và VNPay, xác minh chữ ký, xử lý thanh toán giả lập và hoàn tiền. `order-service` (cổng HTTP 4005) gọi `payment-service` qua HTTP có xác thực. Sau khi xác minh kết quả, `payment-service` gửi kết quả về API thanh toán nội bộ của `order-service`.
+
+`order-service` lưu trạng thái đơn hàng và thông tin giữ hàng trong cơ sở dữ liệu của mình. `payment-service` không truy cập cơ sở dữ liệu và có thể triển khai độc lập. Xem [đặc tả API thanh toán](PAYMENT.md).
 
 # Tài Liệu Kiến Trúc & Giải Thích Chi Tiết Phân Hệ 1 (Auth, User & Bảo Mật)
 
