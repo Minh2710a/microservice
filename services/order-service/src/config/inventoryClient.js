@@ -14,7 +14,7 @@ const PROTO_PATH =
   process.env.PROTO_PATH || (fs.existsSync(monorepoProtoPath) ? monorepoProtoPath : localProtoPath);
 
 const GRPC_URL = process.env.INVENTORY_GRPC_URL || 'localhost:50054';
-const TIMEOUT_MS = Number(process.env.GRPC_TIMEOUT_MS) || 15000;
+const TIMEOUT_MS = Number(process.env.GRPC_TIMEOUT_MS) || 25000;
 const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY || '';
 
 const definition = protoLoader.loadSync(PROTO_PATH, {

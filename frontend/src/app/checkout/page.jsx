@@ -204,7 +204,7 @@ export default function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, items, voucherCodes]);
+  }, [user, items, voucherCodes, previewTick]);
 
   // Group cart items by seller (same split + fee rule as order-service)
   const packages = useMemo(() => {
@@ -247,6 +247,13 @@ export default function CheckoutPage() {
   const discount = voucherPreview.total_discount || 0;
   const total = Math.max(0, subtotal + shipping - discount);
 
+  const hasOutOfStock = useMemo(
+    () => packages.some((pkg) => pkg.lines.some(({ sku, quantity }) => sku.available_stock <= 0 || quantity > sku.available_stock)),
+    [packages]
+  );
+  const hasInvalidVoucher = voucherCodes.length > 0 && (!voucherPreview.ok || (voucherPreview.errors?.length || 0) > 0);
+  const [previewTick, setPreviewTick] = useState(0);
+
   const payload = useMemo(
     () => ({
       items,
@@ -282,6 +289,8 @@ export default function CheckoutPage() {
   const validateBeforeSend = () => {
     if (!user) return 'Please sign in to place your order.';
     if (items.length === 0) return 'Add at least one product to your cart first.';
+    if (hasOutOfStock) return 'Out of stock: one or more items in your cart are unavailable. Please remove them to continue.';
+    if (hasInvalidVoucher) return voucherPreview.errors?.[0]?.message || 'Coupon exhausted or invalid. Please remove it to continue.';
     if (!address) return 'Choose a delivery address (add one in Your account first).';
     if (!paymentMethod) return 'Choose a payment method.';
     return '';
@@ -308,7 +317,15 @@ export default function CheckoutPage() {
       if (response.status < 500 && response.data?.code !== 'IDEMPOTENCY_IN_PROGRESS') {
         keyRef.current = { signature: '', key: '' };
       }
-      setError(response.data?.message || 'Could not place the order.');
+      const errCode = response.data?.code;
+      const errMsg =
+        errCode === 'OUT_OF_STOCK'
+          ? `Out of stock: ${response.data?.message || 'This product just sold out.'}`
+          : errCode === 'VOUCHER_EXHAUSTED'
+            ? `Coupon exhausted: ${response.data?.message || 'This voucher has run out of uses.'}`
+            : response.data?.message || 'Could not place the order.';
+      setError(errMsg);
+      setPreviewTick((t) => t + 1);
       return loadStockAndVouchers().catch(() => {});
     } catch (err) {
       return setError(getErrorMessage(err));
@@ -553,18 +570,32 @@ export default function CheckoutPage() {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                           {availableVouchers.map((v) => {
                             const active = voucherCodes.includes(v.code);
+                            const exhausted = v.remaining_uses <= 0;
+                            const blocked = exhausted && !active;
                             return (
                               <button
                                 key={v.id}
                                 type="button"
-                                onClick={() => toggleCode(v.code)}
-                                disabled={v.remaining_uses <= 0 && !active}
+                                onClick={() => !blocked && toggleCode(v.code)}
+                                disabled={blocked}
                                 className={`${styles.btn} ${active ? styles.btnPrimary : ''}`}
-                                style={{ padding: '6px 12px', fontSize: 12 }}
-                                title={`${v.title} · min ${formatVnd(v.min_order_amount)} · ${v.remaining_uses} left`}
+                                style={{
+                                  padding: '6px 12px',
+                                  fontSize: 12,
+                                  ...(blocked
+                                    ? { opacity: 0.45, filter: 'blur(0.4px)', textDecoration: 'line-through', cursor: 'not-allowed' }
+                                    : {}),
+                                }}
+                                title={
+                                  exhausted
+                                    ? `${v.code} — Coupon exhausted (0 left)`
+                                    : `${v.title} · min ${formatVnd(v.min_order_amount)} · ${v.remaining_uses} left`
+                                }
                               >
                                 {active ? '✓ ' : '+ '}{v.code}
-                                <span style={{ opacity: 0.75, marginLeft: 4 }}>({v.remaining_uses})</span>
+                                <span style={{ opacity: 0.75, marginLeft: 4 }}>
+                                  {exhausted ? (active ? '(Exhausted · click to remove)' : '(Exhausted)') : `(${v.remaining_uses})`}
+                                </span>
                               </button>
                             );
                           })}
@@ -640,9 +671,15 @@ export default function CheckoutPage() {
                         type="button"
                         className={`${styles.btn} ${styles.btnPrimary} ${styles.btnFull}`}
                         onClick={placeOrder}
-                        disabled={placing || items.length === 0}
+                        disabled={placing || items.length === 0 || hasOutOfStock || hasInvalidVoucher}
                       >
-                        {placing ? 'Placing order…' : `Place order · ${formatVnd(total)}`}
+                        {placing
+                          ? 'Placing order…'
+                          : hasOutOfStock
+                            ? 'Out of stock — cannot place order'
+                            : hasInvalidVoucher
+                              ? 'Coupon exhausted — remove to continue'
+                              : `Place order · ${formatVnd(total)}`}
                       </button>
                       <p className={styles.hint}>
                         Your items &amp; vouchers are reserved for {Math.round((config?.reservation_ttl_seconds || 900) / 60)} minutes while you pay.

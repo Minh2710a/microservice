@@ -11,7 +11,7 @@ const poolConfig = process.env.DATABASE_URL
       ssl: {
         rejectUnauthorized: false, // Required for NeonDB serverless connections
       },
-      max: 10,
+      max: Number(process.env.PG_POOL_MAX) || 2,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 30000, // 30s for Neon serverless wake-up (cold-start)
     }
