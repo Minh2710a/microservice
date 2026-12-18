@@ -10,11 +10,11 @@ export default function PriceChangeAlert({ alert }) {
 
   let message = '';
   if (alert.type === 'PRICE_CHANGED') {
-    message = `Giá của sản phẩm ${alert.name} trong giỏ hàng đã thay đổi từ ${formatPrice(alert.oldPrice)} thành ${formatPrice(alert.newPrice)}`;
+    message = `The price of ${alert.name} changed from ${formatPrice(alert.oldPrice)} to ${formatPrice(alert.newPrice)}.`;
   } else if (alert.type === 'OUT_OF_STOCK') {
-    message = `Sản phẩm ${alert.name} đã hết hàng`;
+    message = `${alert.name} is out of stock.`;
   } else {
-    message = `Sản phẩm ${alert.name} chỉ còn ${alert.available} cái`;
+    message = `Only ${alert.available} left in stock for ${alert.name}.`;
   }
 
   return (

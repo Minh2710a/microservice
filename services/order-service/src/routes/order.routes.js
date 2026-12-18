@@ -4,9 +4,7 @@ import {
   checkout,
   getMyOrders,
   getOrder,
-  payOrder,
   cancelOrderHandler,
-  demoExpire,
 } from '../controllers/order.controller.js';
 import { verifyAccessToken } from '../middleware/auth.middleware.js';
 import { requireRole } from '../middleware/rbac.middleware.js';
@@ -85,8 +83,6 @@ router.get('/admin/disputes', verifyAccessToken, requireRole('admin'), listAdmin
 router.post('/admin/disputes/:id/resolve', verifyAccessToken, requireRole('admin'), orderActionLimiter, resolveDispute);
 
 router.get('/:orderId', verifyAccessToken, getOrder);
-router.post('/:orderId/pay', verifyAccessToken, orderActionLimiter, payOrder);
 router.post('/:orderId/cancel', verifyAccessToken, orderActionLimiter, cancelOrderHandler);
-router.post('/:orderId/demo/expire', verifyAccessToken, orderActionLimiter, demoExpire);
 
 export default router;

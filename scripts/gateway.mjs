@@ -19,7 +19,7 @@ const SERVICES = {
     prefixes: ['/api/notifications', '/internal/events'],
   },
   inventory: { dir: 'services/inventory-service', port: 4008, prefixes: ['/api/inventory'] },
-  payment: { dir: 'services/payment-service', port: 4009, prefixes: ['/api/payments'] },
+  payment: { dir: 'services/payment-service', port: 4009, prefixes: ['/api/payments', '/amazon-clone/checkout/payment'] },
 };
 
 const rawList = (process.env.GATEWAY_SERVICES || Object.keys(SERVICES).join(','))

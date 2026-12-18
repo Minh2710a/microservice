@@ -1,9 +1,7 @@
-import { query } from '../config/db.js';
 import { InventoryUnavailableError } from '../config/inventoryClient.js';
 import {
   placeOrder,
   cancelOrder,
-  expireOrder,
   SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
   RESERVATION_TTL_SECONDS,
@@ -11,8 +9,7 @@ import {
 import { getOrderDetail, listOrders } from '../services/order.repo.js';
 import { claimKey, completeKey, releaseKey, hashRequest, IDEMPOTENCY_KEY_REGEX } from '../services/idempotency.service.js';
 import { normalizeVoucherCodes } from '../services/voucher.service.js';
-import { getPaymentConfig, simulatePayment, PaymentUnavailableError } from '../config/paymentClient.js';
-import { mockEnabled } from '../config/demo.js';
+import { getPaymentConfig, PaymentUnavailableError } from '../config/paymentClient.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PHONE_REGEX = /^\+?[0-9][0-9\s.-]{7,19}$/;
@@ -20,7 +17,6 @@ const MAX_DISTINCT_SKUS = 20;
 const MAX_QTY_PER_SKU = 10;
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
-const demoEnabled = () => mockEnabled();
 
 const inventoryDown = (res) =>
   res.status(503).json({
@@ -127,8 +123,7 @@ export const getConfig = async (req, res) => {
         shipping_fee: SHIPPING_FEE,
         free_shipping_threshold: FREE_SHIPPING_THRESHOLD,
         reservation_ttl_seconds: RESERVATION_TTL_SECONDS,
-        payment_methods: paymentConfig.payment_methods.filter((method) => method !== 'mock' || demoEnabled()),
-        demo_enabled: demoEnabled() && paymentConfig.demo_enabled,
+        payment_methods: paymentConfig.payment_methods,
       },
     });
   } catch (error) { return serverError(res, error, 'Payment Config'); }
@@ -156,7 +151,7 @@ export const checkout = async (req, res) => {
   let paymentConfig;
   try { paymentConfig = await getPaymentConfig(); }
   catch (error) { return serverError(res, error, 'Payment Config'); }
-  const { errors, value } = validateCheckout(req.body, paymentConfig.payment_methods.filter((method) => method !== 'mock' || demoEnabled()));
+  const { errors, value } = validateCheckout(req.body, paymentConfig.payment_methods);
   if (Object.keys(errors).length > 0) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Please correct your order.', errors });
   }
@@ -187,12 +182,12 @@ export const checkout = async (req, res) => {
   try {
     const result = await placeOrder({
       userId,
+      buyerName: req.user.name,
       idempotencyKey,
       items: value.items,
       voucherCodes: value.voucher_codes,
       shippingAddress: value.shipping_address,
       paymentMethod: value.payment_method,
-      ipAddress: req.ip,
     });
 
     if (ownsKey) {
@@ -231,34 +226,6 @@ export const getOrder = async (req, res) => {
   }
 };
 
-/**
- * POST /api/orders/:orderId/pay   { outcome: 'success' | 'failed' }
- * Ownership is verified here; payment-service processes the mock result.
- */
-export const payOrder = async (req, res) => {
-  const { orderId } = req.params;
-  if (!demoEnabled()) return res.status(404).json({ success: false, message: 'Not found.' });
-  if (!UUID_REGEX.test(orderId)) return res.status(404).json({ success: false, message: 'Order not found.' });
-
-  const outcome = req.body?.outcome;
-  if (!['success', 'failed'].includes(outcome)) {
-    return res.status(400).json({ success: false, message: "outcome must be 'success' or 'failed'." });
-  }
-
-  try {
-    const owned = await query('SELECT id, payment_method, payment_session_id, total_amount, currency FROM orders WHERE id = $1 AND user_id = $2', [orderId, req.user.userId]);
-    if (owned.rowCount === 0) return res.status(404).json({ success: false, message: 'Order not found.' });
-    if (owned.rows[0].payment_method !== 'mock') {
-      return res.status(400).json({ success: false, code: 'NOT_MOCK_PAYMENT', message: 'This order is paid through its payment gateway.' });
-    }
-
-    const result = await simulatePayment(owned.rows[0], outcome);
-    return res.status(result.statusCode).json(result.body);
-  } catch (error) {
-    return serverError(res, error, 'PayOrder Controller Error');
-  }
-};
-
 /** POST /api/orders/:orderId/cancel */
 export const cancelOrderHandler = async (req, res) => {
   const { orderId } = req.params;
@@ -271,24 +238,3 @@ export const cancelOrderHandler = async (req, res) => {
     return serverError(res, error, 'CancelOrder Controller Error');
   }
 };
-
-/** POST /api/orders/:orderId/demo/expire - fast-forward the 15 minute window (demo only). */
-export const demoExpire = async (req, res) => {
-  const { orderId } = req.params;
-  if (!demoEnabled()) return res.status(404).json({ success: false, message: 'Not found.' });
-  if (!UUID_REGEX.test(orderId)) return res.status(404).json({ success: false, message: 'Order not found.' });
-
-  try {
-    const owned = await query('SELECT id FROM orders WHERE id = $1 AND user_id = $2', [orderId, req.user.userId]);
-    if (owned.rowCount === 0) return res.status(404).json({ success: false, message: 'Order not found.' });
-
-    const expired = await expireOrder(orderId, { requireDue: false });
-    if (!expired) {
-      return res.status(409).json({ success: false, code: 'NOT_AWAITING_PAYMENT', message: 'This order is not waiting for payment.' });
-    }
-    return res.status(200).json({ success: true, order: await getOrderDetail(orderId, { userId: req.user.userId }) });
-  } catch (error) {
-    return serverError(res, error, 'DemoExpire Controller Error');
-  }
-};
-

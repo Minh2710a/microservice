@@ -37,9 +37,9 @@ mock.module('../src/services/voucher.service.js', { namedExports: {
   releaseVouchersRedis: async () => {}, clearVoucherLocksRedis: async () => {},
 } });
 const { handlePaymentResult } = await import('../src/services/order.saga.js');
-const payment = { method: 'stripe', sessionId: 'cs_1', amount: 150000, currency: 'vnd' };
+const payment = { method: 'qr', sessionId: 'qr_' + 'a'.repeat(32), amount: 150000, currency: 'vnd' };
 beforeEach(() => {
-  order = { id: 'order-1', status: 'AWAITING_PAYMENT', payment_method: 'stripe', payment_session_id: 'cs_1', total_amount: '150000.00', currency: 'VND', reservation_id: 'hold-1' };
+  order = { id: 'order-1', status: 'AWAITING_PAYMENT', payment_method: 'qr', payment_session_id: 'qr_' + 'a'.repeat(32), total_amount: '150000.00', currency: 'VND', reservation_id: 'hold-1', reservation_expires_at: new Date(Date.now() + 60000) };
   commits = releases = events = 0;
   commitResult = { success: true };
   unavailable = false;
@@ -51,47 +51,55 @@ test('duplicate success commits stock and emits order.paid once, even after fulf
   assert.equal((await pay()).statusCode, 200);
   assert.equal(order.status, 'PAID');
   assert.ok(order.payment_received_at);
-  assert.equal((await pay()).body.replayed, true);
+  assert.equal((await pay()).statusCode, 409);
   order.status = 'COMPLETED';
-  assert.equal((await pay()).body.replayed, true);
-  await pay('failed');
+  assert.equal((await pay()).statusCode, 409);
+  await pay('cancelled');
   assert.equal(order.status, 'COMPLETED');
   assert.equal(commits, 1);
   assert.equal(releases, 0);
   assert.equal(events, 1);
 });
-test('mismatched callbacks and mock calls cannot change real orders', async () => {
-  for (const outcome of ['success', 'failed']) {
+test('missing or mismatched QR sessions cannot change orders', async () => {
+  for (const outcome of ['success', 'cancelled']) {
     assert.equal((await pay(outcome, { ...payment, sessionId: 'other' })).statusCode, 400);
     assert.equal((await pay(outcome, null)).statusCode, 400);
   }
   assert.equal(commits + releases, 0);
   assert.equal(order.payment_received_at, undefined);
 });
-test('failure releases stock exactly once', async () => {
-  await pay('failed');
-  assert.equal(order.status, 'PAYMENT_FAILED');
-  assert.equal((await pay('failed')).body.replayed, true);
-  assert.equal(releases, 1);
-  assert.equal(events, 0);
-});
-test('late successful payment is retained for refund review without reviving an order', async () => {
-  for (const status of ['EXPIRED', 'CANCELLED', 'PAYMENT_FAILED']) {
+test('QR responses cannot change a closed or timed-out order even after a concurrent scan', async () => {
+  const qr = { ...payment, method: 'qr', sessionId: 'qr_' + 'a'.repeat(32) };
+  Object.assign(order, { payment_method: 'qr', payment_session_id: qr.sessionId, reservation_expires_at: new Date(Date.now() - 1000) });
+  assert.equal((await pay('success', qr)).body.code, 'QR_SESSION_CLOSED');
+  order.reservation_expires_at = new Date(Date.now() + 60000);
+  for (const status of ['CANCELLED', 'PAYMENT_FAILED', 'EXPIRED']) {
     order.status = status;
-    order.payment_review_required = false;
-    const result = await pay();
-    assert.equal(result.statusCode, 200);
-    assert.equal(order.status, status);
-    assert.equal(order.payment_review_required, true);
-    assert.equal((await pay()).body.replayed, true);
+    assert.equal((await pay('success', qr)).statusCode, 409);
+    assert.equal(order.payment_received_at, undefined);
   }
-  assert.equal(commits + releases + events, 0);
+  order.status = 'AWAITING_PAYMENT';
+  assert.equal((await pay('success', qr)).body.order.status, 'PAID');
+  assert.equal((await pay('cancelled', qr)).statusCode, 409);
+  assert.equal(commits, 1);
+  assert.equal(releases, 0);
+  assert.equal(events, 1);
 });
-test('payment arriving after inventory expiry is acknowledged with a durable review flag', async () => {
+test('QR cancellation releases stock once and prevents a later confirmation', async () => {
+  assert.equal((await pay('failed')).statusCode, 400);
+  const qr = { ...payment, method: 'qr', sessionId: 'qr_' + 'b'.repeat(32) };
+  Object.assign(order, { payment_method: 'qr', payment_session_id: qr.sessionId, reservation_expires_at: new Date(Date.now() + 60000) });
+  assert.equal((await pay('cancelled', qr)).body.order.status, 'CANCELLED');
+  assert.equal((await pay('success', qr)).statusCode, 409);
+  assert.equal(releases, 1);
+  assert.equal(commits, 0);
+  assert.equal(order.payment_received_at, undefined);
+});
+test('lost inventory hold expires the order without recording a payment', async () => {
   commitResult = { success: false, error_code: 'EXPIRED', message: 'Hold expired' };
   assert.equal((await pay()).statusCode, 200);
   assert.equal(order.status, 'EXPIRED');
-  assert.equal(order.payment_review_required, true);
+  assert.equal(order.payment_received_at, undefined);
   assert.equal(events, 0);
 });
 test('inventory outage rolls back receipt and remains retryable', async () => {

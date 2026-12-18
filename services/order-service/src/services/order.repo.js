@@ -1,4 +1,5 @@
 import { query } from '../config/db.js';
+import QRCode from 'qrcode';
 
 const money = (value) => (value === null || value === undefined ? 0 : Number(value));
 
@@ -14,7 +15,6 @@ const serializeOrder = (o) => ({
   payment_method: o.payment_method,
   payment_received_at: o.payment_received_at,
   payment_review_required: Boolean(o.payment_review_required),
-  payment_url: o.payment_url,
   reservation_expires_at: o.reservation_expires_at,
   shipping_address: o.shipping_address,
   paid_at: o.paid_at,
@@ -129,6 +129,12 @@ export const getOrderDetail = async (orderId, { userId = null, run = query } = {
   if (found.rowCount === 0) return null;
 
   const [order] = await hydrate(found.rows, { withHistory: true, run });
+  // Only the order owner needs a code. Keep the bearer URL out of order JSON and history.
+  const { payment_url } = found.rows[0];
+  if (userId && order.payment_method === 'qr' && order.status === 'AWAITING_PAYMENT' &&
+      payment_url && new Date(order.reservation_expires_at).getTime() > Date.now()) {
+    order.payment_qr = await QRCode.toDataURL(payment_url, { width: 512, margin: 4, errorCorrectionLevel: 'M' });
+  }
   const [saga, vouchers] = await Promise.all([
     run(
       `SELECT step_name, status, error_message, created_at

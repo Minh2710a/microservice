@@ -27,8 +27,7 @@ const initDb = async () => {
         discount_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (discount_amount >= 0),
         total_amount NUMERIC(12, 2) NOT NULL CHECK (total_amount >= 0),
         currency VARCHAR(10) NOT NULL DEFAULT 'VND',
-        payment_method VARCHAR(30) NOT NULL DEFAULT 'mock'
-          CHECK (payment_method IN ('mock', 'stripe', 'vnpay', 'cod')),
+        payment_method VARCHAR(30) NOT NULL DEFAULT 'qr' CONSTRAINT orders_qr_method CHECK (payment_method = 'qr'),
         payment_session_id VARCHAR(255),
         payment_url TEXT,
         reservation_id UUID,
@@ -55,6 +54,25 @@ const initDb = async () => {
 
     await pool.query(`
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_received_at TIMESTAMPTZ;
+      DO $migration$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'orders'::regclass AND attname = 'demo_buyer_name' AND NOT attisdropped) THEN
+          ALTER TABLE orders RENAME COLUMN demo_buyer_name TO buyer_name;
+        END IF;
+        IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'orders'::regclass AND conname = 'orders_payment_method_check') THEN
+          ALTER TABLE orders DROP CONSTRAINT orders_payment_method_check;
+          ALTER TABLE orders ALTER COLUMN payment_method SET DEFAULT 'qr';
+          UPDATE orders SET payment_method = 'qr', payment_url = replace(payment_url, '/api/payments/demo/', '/api/payments/qr/')
+            WHERE payment_method = 'mock' AND payment_session_id LIKE 'qr!_%' ESCAPE '!';
+          -- Keep historical payment labels for reconciliation. Only QR is accepted at checkout.
+          ALTER TABLE orders ADD CONSTRAINT orders_qr_method
+            CHECK (payment_method IN ('qr', 'mock', 'stripe', 'vnpay', 'cod'));
+        END IF;
+      END $migration$;
+      UPDATE orders SET payment_url = replace(payment_url, '/api/payments/qr/', '/amazon-clone/checkout/payment/')
+        WHERE status = 'AWAITING_PAYMENT' AND payment_method = 'qr'
+          AND payment_url LIKE '%/api/payments/qr/%';
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_name TEXT;
       ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_review_required BOOLEAN NOT NULL DEFAULT FALSE;
       CREATE INDEX IF NOT EXISTS idx_orders_payment_review
         ON orders (created_at) WHERE payment_review_required = TRUE;
@@ -209,11 +227,17 @@ const initDb = async () => {
 
     // Seed demo vouchers (matches the demo Apple seller UUID from inventory-service)
     const SELLER_APPLE = '00000000-0000-4000-8000-0000000000a1';
+    const previousTitles = {
+      WELCOME50K: 'Giảm 50.000đ đơn từ 200.000đ',
+      FREESHIP: 'Miễn phí vận chuyển (tối đa 100.000đ)',
+      FLASH50: 'Flash Coupon -50% (tối đa 500.000đ)',
+      APPLE10: 'Apple Store giảm 10% (tối đa 1.000.000đ)',
+    };
     const seedVouchers = [
-      ['WELCOME50K', 'Giảm 50.000đ đơn từ 200.000đ', 'PLATFORM', null, null, 'FIXED_AMOUNT', 50000, null, 200000, 500, 3, false],
-      ['FREESHIP', 'Miễn phí vận chuyển (tối đa 100.000đ)', 'PLATFORM', null, null, 'FREE_SHIPPING', 100000, 100000, 0, 500, 5, false],
-      ['FLASH50', 'Flash Coupon -50% (tối đa 500.000đ)', 'PLATFORM', null, null, 'PERCENT', 50, 500000, 100000, 5, 1, true],
-      ['APPLE10', 'Apple Store giảm 10% (tối đa 1.000.000đ)', 'SELLER', SELLER_APPLE, 'Apple Flagship Store', 'PERCENT', 10, 1000000, 5000000, 100, 2, false],
+      ['WELCOME50K', '50,000 VND off orders of 200,000 VND or more', 'PLATFORM', null, null, 'FIXED_AMOUNT', 50000, null, 200000, 500, 3, false],
+      ['FREESHIP', 'Free shipping up to 100,000 VND', 'PLATFORM', null, null, 'FREE_SHIPPING', 100000, 100000, 0, 500, 5, false],
+      ['FLASH50', '50% off up to 500,000 VND', 'PLATFORM', null, null, 'PERCENT', 50, 500000, 100000, 5, 1, true],
+      ['APPLE10', '10% off at Apple Store up to 1,000,000 VND', 'SELLER', SELLER_APPLE, 'Apple Flagship Store', 'PERCENT', 10, 1000000, 5000000, 100, 2, false],
     ];
     for (const v of seedVouchers) {
       await pool.query(
@@ -221,8 +245,8 @@ const initDb = async () => {
            (code, title, scope, seller_id, seller_name, discount_type, discount_value,
             max_discount_amount, min_order_amount, usage_limit, per_user_limit, is_flash_coupon, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW() + INTERVAL '90 days')
-         ON CONFLICT (code) DO NOTHING`,
-        v
+         ON CONFLICT (code) DO UPDATE SET title = EXCLUDED.title WHERE vouchers.title = $13`,
+        [...v, previousTitles[v[0]]]
       );
     }
     console.log(`[Order Migration] Seeded ${seedVouchers.length} demo vouchers (WELCOME50K, FREESHIP, FLASH50, APPLE10)`);

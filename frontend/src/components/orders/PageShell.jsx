@@ -15,9 +15,9 @@ export default function PageShell({ active, breadcrumb, title, children }) {
     <div className="site">
       <header className="site-header">
         <div className="header-inner">
-          <Link href="/" className="brand" style={{ textDecoration: 'none' }}>
+          <div className="brand">
             <AmazonLogo width={110} height={34} />
-          </Link>
+          </div>
           <nav aria-label="Main navigation">
             <Link href="/" aria-current={active === 'home' ? 'page' : undefined}>Home</Link>
             <Link href="/products" aria-current={active === 'catalog' ? 'page' : undefined}>Catalog</Link>

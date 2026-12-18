@@ -31,16 +31,11 @@ export const getPaymentConfig = async () => {
   return result.body.config;
 };
 
-export const createPaymentSession = async (method, order, context = {}) => {
-  const result = await request('/sessions', { method, order, context });
-  if (result.statusCode !== 201 || !result.body.session?.sessionId) throw new PaymentUnavailableError();
+export const createPaymentSession = async (method, order) => {
+  const result = await request('/sessions', { method, order });
+  if (result.statusCode !== 201 || !result.body.session?.sessionId || !result.body.session.url) throw new PaymentUnavailableError();
   return result.body.session;
 };
-
-export const simulatePayment = (order, outcome) => request('/mock', {
-  orderId: order.id, outcome,
-  payment: { method: 'mock', sessionId: order.payment_session_id, amount: Math.round(Number(order.total_amount)), currency: order.currency },
-});
 
 export const refundPayment = async (input) => {
   try {

@@ -19,7 +19,7 @@ export default function OrderView({ order, onUpdated }) {
         <div className={styles.cardHeader}>
           <div>
             <div className={styles.code}>{order.order_code}</div>
-            <p className={styles.hint}>Placed {formatDate(order.created_at)} · {order.payment_method.toUpperCase()}</p>
+            <p className={styles.hint}>Placed {formatDate(order.created_at)}{order.payment_method === 'qr' && ' · QR payment'}</p>
           </div>
           <StatusBadge status={order.status} />
         </div>

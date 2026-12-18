@@ -86,7 +86,7 @@ async function run() {
     const body = JSON.stringify({
       items: [{ sku_id: normalSku.sku_id, quantity: 1 }],
       voucher_codes: [],
-      payment_method: 'mock',
+      payment_method: 'qr',
       shipping_address: SAMPLE_ADDRESS,
     });
     const responses = await Promise.all(
@@ -126,7 +126,7 @@ async function run() {
     const body = JSON.stringify({
       items: [{ sku_id: flashSku.sku_id, quantity: 1 }],
       voucher_codes: [],
-      payment_method: 'mock',
+      payment_method: 'qr',
       shipping_address: SAMPLE_ADDRESS,
     });
 
@@ -168,7 +168,7 @@ async function run() {
     const body = JSON.stringify({
       items: [{ sku_id: normalSku.sku_id, quantity: 1 }],
       voucher_codes: ['FLASH50'],
-      payment_method: 'mock',
+      payment_method: 'qr',
       shipping_address: SAMPLE_ADDRESS,
     });
 

@@ -13,7 +13,6 @@ import FrequentlyBoughtTogether from '@/components/search/FrequentlyBoughtTogeth
 import styles from '@/components/orders/orders.module.css';
 
 const MAX_QTY = 10;
-const PAYMENT_LABEL = { mock: 'Demo payment (no charge)', stripe: 'Card payment with Stripe', vnpay: 'VNPay' };
 
 const newKey = () => crypto.randomUUID();
 
@@ -55,7 +54,7 @@ export default function CheckoutPage() {
   const [loadError, setLoadError] = useState('');
 
   const [addressId, setAddressId] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('');
+  const qrAvailable = config?.payment_methods?.includes('qr');
 
   // Vouchers
   const [voucherCodes, setVoucherCodes] = useState([]);
@@ -133,7 +132,6 @@ export default function CheckoutPage() {
         if (cfgRes.status === 'fulfilled' && cfgRes.value.data?.config) {
           const cfg = cfgRes.value.data.config;
           setConfig(cfg);
-          setPaymentMethod(cfg.payment_methods[0] || '');
         } else if (cfgRes.status === 'rejected') {
           errors.push(getErrorMessage(cfgRes.reason, 'Unable to reach order-service (:4005).'));
         }
@@ -251,10 +249,10 @@ export default function CheckoutPage() {
     () => ({
       items,
       voucher_codes: voucherCodes,
-      payment_method: paymentMethod,
+      payment_method: 'qr',
       shipping_address: address ? toSnapshot(address) : {},
     }),
-    [items, voucherCodes, paymentMethod, address]
+    [items, voucherCodes, address]
   );
 
   const keyFor = () => {
@@ -283,7 +281,7 @@ export default function CheckoutPage() {
     if (!user) return 'Please sign in to place your order.';
     if (items.length === 0) return 'Add at least one product to your cart first.';
     if (!address) return 'Choose a delivery address (add one in Your account first).';
-    if (!paymentMethod || !config?.payment_methods.includes(paymentMethod)) return 'No payment method is available. Please try again later.';
+    if (!qrAvailable) return 'No payment method is available. Please try again later.';
     return '';
   };
 
@@ -621,23 +619,13 @@ export default function CheckoutPage() {
                       </div>
 
                       <h2 style={{ marginTop: 18 }}>Payment</h2>
-                      {!config?.payment_methods.length && (
+                      {qrAvailable ? (
+                        <p className={styles.radioRow}>QR payment</p>
+                      ) : (
                         <p className={`${styles.notice} ${styles.noticeInfo}`} role="status">
                           Payments are temporarily unavailable. Please try again later.
                         </p>
                       )}
-                      {(config?.payment_methods || []).map((method) => (
-                        <label key={method} className={styles.radioRow}>
-                          <input
-                            type="radio"
-                            name="payment"
-                            value={method}
-                            checked={paymentMethod === method}
-                            onChange={() => setPaymentMethod(method)}
-                          />
-                          {PAYMENT_LABEL[method] || method}
-                        </label>
-                      ))}
 
                       {error && <div className={`${styles.notice} ${styles.noticeError}`} role="alert">{error}</div>}
 
@@ -645,7 +633,7 @@ export default function CheckoutPage() {
                         type="button"
                         className={`${styles.btn} ${styles.btnPrimary} ${styles.btnFull}`}
                         onClick={placeOrder}
-                        disabled={placing || items.length === 0 || !config?.payment_methods.includes(paymentMethod)}
+                        disabled={placing || items.length === 0 || !qrAvailable}
                       >
                         {placing ? 'Placing order…' : `Place order · ${formatVnd(total)}`}
                       </button>

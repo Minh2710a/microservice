@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Payment provider sessions, callbacks and refunds for the Amazon clone",
+  "description": "QR payment sessions, order confirmations and adjustments",
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",

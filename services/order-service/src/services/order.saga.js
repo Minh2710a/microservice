@@ -118,10 +118,10 @@ const releaseQuietly = async (reservationId, orderId, reason) => {
  * @param {{sku_id:string, quantity:number}[]} ctx.items  already validated & merged
  * @param {object} ctx.shippingAddress                    already validated snapshot
  * @param {string} ctx.paymentMethod
- * @param {string} [ctx.ipAddress]
+ * @param {string} [ctx.buyerName]
  * @returns {Promise<{statusCode:number, body:object}>}
  */
-export const placeOrder = async ({ userId, idempotencyKey, items, voucherCodes = [], shippingAddress, paymentMethod, ipAddress }) => {
+export const placeOrder = async ({ userId, buyerName, idempotencyKey, items, voucherCodes = [], shippingAddress, paymentMethod }) => {
   /* ---- 0. Authoritative prices come from inventory-service, never from the client ---- */
   let snapshots;
   try {
@@ -173,9 +173,10 @@ export const placeOrder = async ({ userId, idempotencyKey, items, voucherCodes =
       await client.query(
         `INSERT INTO orders
            (id, order_code, user_id, idempotency_key, status, subtotal_amount, shipping_fee,
-            total_amount, payment_method, shipping_address)
-         VALUES ($1, $2, $3, $4, 'PENDING', $5, $6, $7, $8, $9)`,
-        [orderId, orderCode, userId, idempotencyKey, subtotal, shippingFee, total, paymentMethod, JSON.stringify(shippingAddress)]
+            total_amount, payment_method, shipping_address, buyer_name)
+         VALUES ($1, $2, $3, $4, 'PENDING', $5, $6, $7, $8, $9, $10)`,
+        [orderId, orderCode, userId, idempotencyKey, subtotal, shippingFee, total, paymentMethod,
+          JSON.stringify(shippingAddress), buyerName]
       );
 
       for (const [index, pkg] of packages.entries()) {
@@ -366,8 +367,7 @@ export const placeOrder = async ({ userId, idempotencyKey, items, voucherCodes =
   try {
     session = await createPaymentSession(
       paymentMethod,
-      { id: orderId, order_code: orderCode, total_amount: Math.round(finalTotal), currency: 'VND', reservation_expires_at: reservation.expires_at },
-      { ipAddress }
+      { id: orderId, order_code: orderCode, total_amount: Math.round(finalTotal), currency: 'VND', reservation_expires_at: reservation.expires_at }
     );
   } catch (error) {
     console.error('[Saga] createPaymentSession failed:', error.message);
@@ -413,7 +413,7 @@ export const placeOrder = async ({ userId, idempotencyKey, items, voucherCodes =
 /* ------------------------------------------------------------------ */
 /* Saga: payment result                                                */
 /*   success -> CommitReservation, order PAID, sub-orders CONFIRMED    */
-/*   failed  -> ReleaseReservation (compensation), PAYMENT_FAILED      */
+/*   cancel  -> ReleaseReservation (compensation), CANCELLED           */
 /* ------------------------------------------------------------------ */
 
 const lockOrder = (client, orderId, userId) =>
@@ -421,111 +421,84 @@ const lockOrder = (client, orderId, userId) =>
 
 const orderNotFound = () => reply(404, { success: false, code: 'ORDER_NOT_FOUND', message: 'Order not found.' });
 
-/**
- * Apply the outcome of a payment (mock buttons, Stripe webhook, VNPay return).
- * Idempotent: a repeated "success" for a paid order just returns the order.
- * Inventory failures (gRPC down) roll the transaction back and bubble up as
- * InventoryUnavailableError so the caller can answer 503 and the payment can be retried.
- */
-export const handlePaymentResult = async ({ orderId, userId = null, outcome, payment = null }) => {
-  if (!['success', 'failed'].includes(outcome)) {
+const releaseCancelledOrder = async (client, order, userId = null) => {
+  const run = client.query.bind(client);
+  const orderId = order.id;
+  const release = await inventory.releaseReservation({
+    reservationId: order.reservation_id,
+    orderId,
+    reason: 'CUSTOMER_CANCELLED',
+    expired: false,
+  });
+  if (!release.success && release.error_code !== 'NOT_FOUND') {
+    return reply(409, { success: false, code: 'RELEASE_FAILED', message: release.message });
+  }
+
+  const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
+  await transitionOrder(run, orderId, {
+    status: 'CANCELLED',
+    subStatus: 'CANCELLED',
+    reason: userId ? 'Cancelled by customer' : 'Payment cancelled',
+    actorRole: userId ? 'customer' : 'system',
+    actorId: userId,
+  });
+  await logSaga(run, orderId, 'COMPENSATE_RELEASE_STOCK', 'COMPENSATED', { payload: { reason: 'CUSTOMER_CANCELLED' } });
+
+  return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), releasedVoucherIds };
+};
+
+/** Serialize QR confirmations, cancellations and expiry under the order lock. */
+export const handlePaymentResult = async ({ orderId, outcome, payment }) => {
+  if (!['success', 'cancelled'].includes(outcome)) {
     return reply(400, { success: false, code: 'INVALID_PAYMENT_OUTCOME' });
   }
   const result = await withTransaction(async (client) => {
     const run = client.query.bind(client);
-    const found = await lockOrder(client, orderId, userId);
+    const found = await lockOrder(client, orderId, null);
     if (found.rowCount === 0) return orderNotFound();
     const order = found.rows[0];
 
     if (order.status === 'PENDING') {
       return reply(503, { success: false, code: 'PAYMENT_NOT_READY' });
     }
-    // Validate inside the order lock, for failures as well as successes.
-    if (payment ? !matchesOrderPayment(order, payment) : order.payment_method !== 'mock') {
+    if (!matchesOrderPayment(order, payment)) {
       return reply(400, { success: false, code: 'PAYMENT_MISMATCH' });
     }
-
-    if (outcome === 'success' && !order.payment_received_at) {
-      await run('UPDATE orders SET payment_received_at = NOW(), updated_at = NOW() WHERE id = $1', [orderId]);
+    if (order.status !== 'AWAITING_PAYMENT' || !(new Date(order.reservation_expires_at).getTime() > Date.now())) {
+      return reply(409, { success: false, code: 'QR_SESSION_CLOSED' });
     }
+    if (outcome === 'cancelled') return releaseCancelledOrder(client, order);
 
-    const alreadyDone =
-      Boolean(order.paid_at || order.payment_review_required) ||
-      (outcome === 'failed' && ['PAYMENT_FAILED', 'EXPIRED', 'CANCELLED'].includes(order.status));
-    if (alreadyDone) {
-      return reply(200, { success: true, order: await getOrderDetail(orderId, { run }), replayed: true });
-    }
+    const commit = await inventory.commitReservation({ reservationId: order.reservation_id, orderId });
 
-    if (order.status !== 'AWAITING_PAYMENT') {
-      if (outcome === 'success') {
-        await run('UPDATE orders SET payment_review_required = TRUE, updated_at = NOW() WHERE id = $1', [orderId]);
-        await logSaga(run, orderId, 'PAYMENT_RECONCILIATION', 'FAILED', {
-          error: `Payment received for ${order.status} order; refund review required`,
-        });
-        return reply(200, { success: true, order: await getOrderDetail(orderId, { run }) });
+    if (!commit.success) {
+      if (commit.error_code === 'INTERNAL') {
+        throw new InventoryUnavailableError('Inventory could not commit the reservation.');
       }
-      return reply(409, {
-        success: false,
-        code: 'INVALID_ORDER_STATE',
-        message: `This order is ${order.status} and can no longer be paid.`,
-        status: order.status,
-      });
-    }
-
-    if (outcome === 'success') {
-      const commit = await inventory.commitReservation({ reservationId: order.reservation_id, orderId });
-
-      if (!commit.success) {
-        if (commit.error_code === 'INTERNAL') {
-          throw new InventoryUnavailableError('Inventory could not commit the reservation.');
-        }
-        // The hold was lost (expired / released) before the money arrived: the order cannot be fulfilled
-        const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
-        await logSaga(run, orderId, 'COMMIT_STOCK', 'FAILED', { error: commit.message });
-        await transitionOrder(run, orderId, {
-          status: 'EXPIRED',
-          subStatus: 'EXPIRED',
-          reason: 'Payment received after the reservation expired - refund required',
-        });
-        await run('UPDATE orders SET payment_review_required = TRUE, updated_at = NOW() WHERE id = $1', [orderId]);
-        return {
-          ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }),
-          releasedVoucherIds,
-        };
-      }
-
-      const committedVoucherIds = await commitVouchersInTx(client, orderId);
+      const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
+      await logSaga(run, orderId, 'COMMIT_STOCK', 'FAILED', { error: commit.message });
       await transitionOrder(run, orderId, {
-        status: 'PAID',
-        subStatus: 'CONFIRMED',
-        paid: true,
-        note: 'Payment received',
+        status: 'EXPIRED',
+        subStatus: 'EXPIRED',
+        reason: 'Reservation expired before confirmation',
       });
-      await logSaga(run, orderId, 'COMMIT_STOCK', 'SUCCEEDED', { payload: { reservation_id: order.reservation_id } });
-
-      return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), paid: true, committedVoucherIds };
+      return {
+        ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }),
+        releasedVoucherIds,
+      };
     }
 
-    // outcome === 'failed' -> compensating transaction
-    const release = await inventory.releaseReservation({
-      reservationId: order.reservation_id,
-      orderId,
-      reason: 'PAYMENT_FAILED',
-      expired: false,
-    });
-    if (!release.success && release.error_code !== 'NOT_FOUND') {
-      return reply(409, { success: false, code: 'RELEASE_FAILED', message: release.message });
-    }
-
-    const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
+    await run('UPDATE orders SET payment_received_at = NOW() WHERE id = $1', [orderId]);
+    const committedVoucherIds = await commitVouchersInTx(client, orderId);
     await transitionOrder(run, orderId, {
-      status: 'PAYMENT_FAILED',
-      subStatus: 'PAYMENT_FAILED',
-      reason: 'Payment failed',
+      status: 'PAID',
+      subStatus: 'CONFIRMED',
+      paid: true,
+      note: 'Payment confirmed',
     });
-    await logSaga(run, orderId, 'COMPENSATE_RELEASE_STOCK', 'COMPENSATED', { payload: { reason: 'PAYMENT_FAILED' } });
+    await logSaga(run, orderId, 'COMMIT_STOCK', 'SUCCEEDED', { payload: { reservation_id: order.reservation_id } });
 
-    return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), releasedVoucherIds };
+    return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), paid: true, userId: order.user_id, committedVoucherIds };
   });
 
   if (result.committedVoucherIds?.length) await clearVoucherLocksRedis(orderId, result.committedVoucherIds);
@@ -535,7 +508,7 @@ export const handlePaymentResult = async ({ orderId, userId = null, outcome, pay
     publish('x.domain.events', 'order.paid', {
       orderId,
       orderCode: paidOrder?.order_code,
-      userId: paidOrder?.user_id || userId,
+      userId: result.userId,
       sellerIds: [...new Set((paidOrder?.sub_orders || []).map((s) => s.seller_id).filter(Boolean))],
     });
   }
@@ -566,27 +539,7 @@ export const cancelOrder = async ({ orderId, userId }) => {
       });
     }
 
-    const release = await inventory.releaseReservation({
-      reservationId: order.reservation_id,
-      orderId,
-      reason: 'CUSTOMER_CANCELLED',
-      expired: false,
-    });
-    if (!release.success && release.error_code !== 'NOT_FOUND') {
-      return reply(409, { success: false, code: 'RELEASE_FAILED', message: release.message });
-    }
-
-    const releasedVoucherIds = await releaseVouchersInTx(client, orderId);
-    await transitionOrder(run, orderId, {
-      status: 'CANCELLED',
-      subStatus: 'CANCELLED',
-      reason: 'Cancelled by customer',
-      actorRole: 'customer',
-      actorId: userId,
-    });
-    await logSaga(run, orderId, 'COMPENSATE_RELEASE_STOCK', 'COMPENSATED', { payload: { reason: 'CUSTOMER_CANCELLED' } });
-
-    return { ...reply(200, { success: true, order: await getOrderDetail(orderId, { run }) }), releasedVoucherIds };
+    return releaseCancelledOrder(client, order, userId);
   });
 
   if (result.releasedVoucherIds?.length) await releaseVouchersRedis(orderId, result.releasedVoucherIds);

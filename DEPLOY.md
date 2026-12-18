@@ -1,8 +1,6 @@
 # Triển khai dịch vụ thanh toán
 
-Nhóm Commerce có thêm `payment-service` chạy trên cổng **4009**. Thêm `payment` vào `GATEWAY_SERVICES`, cấu hình khóa dùng chung `PAYMENT_INTERNAL_API_KEY` và khai báo thông tin xác thực của các cổng thanh toán trong `payment-service`. Các URL công khai để nhận kết quả thanh toán có dạng `/api/payments/*`. Xem chi tiết trong [hướng dẫn thanh toán](PAYMENT.md).
-
-Khi triển khai chính thức, đặt `NODE_ENV=production` cho cả `order-service` và `payment-service`. Các thiết lập `staging` bên dưới chỉ dành cho bản demo hiện tại.
+Đặt `payment` trong `GATEWAY_SERVICES` của Commerce. Dùng chung `PAYMENT_INTERNAL_API_KEY` giữa hai dịch vụ, đặt `PAYMENT_PUBLIC_URL` thành URL HTTPS của Commerce và chạy `npm run order:init-db`. Giao diện thanh toán dùng `/amazon-clone/checkout/payment/*`. Không công khai `/internal/payments/*`. QR ghi nhận xác nhận của người mua, không chuyển tiền. Xem [hướng dẫn QR](PAYMENT.md).
 
 # Hướng dẫn Deploy Full Microservices (Supabase + MongoDB Atlas + Upstash Redis + Railway Free + Vercel)
 
@@ -61,9 +59,9 @@ INVENTORY_GRPC_URL="<private-domain-slot-2>.railway.internal:50054"
 ### Slot 2 (`Commerce`) — Variables (Raw Editor):
 ```env
 NODE_ENV="production"
-ORDER_NODE_ENV="staging"
-PAYMENT_NODE_ENV="staging"
-ENABLE_DEMO_ENDPOINTS="true"
+ORDER_NODE_ENV="production"
+PAYMENT_NODE_ENV="production"
+ENABLE_DEMO_ENDPOINTS="false"
 TRUST_PROXY="1"
 GATEWAY_SERVICES="inventory,order,review,notification,payment"
 CLIENT_URL="https://microservice-amazon.vercel.app"

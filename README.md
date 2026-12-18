@@ -1,25 +1,47 @@
-# Dịch vụ thanh toán
+# Amazon Clone Microservices
 
-Dịch vụ **`services/payment-service`** chạy trên cổng **4009**, hỗ trợ Stripe, VNPay và thanh toán giả lập trong môi trường phát triển. Dịch vụ này giao tiếp với `order-service` qua HTTP có xác thực.
+The storefront uses **QR payment** for every new order. The buyer scans the QR code with a phone camera on any Internet connection. The code opens `/amazon-clone/checkout/payment/<sessionId>` over HTTPS. The page shows the buyer, products, quantities, shipping, discounts and total in VND. All payment screens use English.
 
-Xem [hướng dẫn thanh toán](PAYMENT.md) để cấu hình dịch vụ, cập nhật cơ sở dữ liệu đơn hàng (bắt buộc), đăng ký URL nhận kết quả thanh toán và chạy kiểm thử. Sau khi cấu hình, chạy `npm run payment:dev` để khởi động dịch vụ.
+**Payment scope.** Confirming updates the order and commits inventory. Cancelling releases the reservation and vouchers. No bank transfer, card charge or external settlement takes place. A `PAID` status records the buyer's confirmation and does not establish receipt of funds.
 
-# Catalog update
+## Run checkout locally
 
-Phân hệ sản phẩm đã được bổ sung. Xem **[CATALOG.md](CATALOG.md)** để cài đặt, cấu hình Atlas/Redis/R2, cấp role và chạy demo.
+Use Node.js 24, npm, PostgreSQL and Redis. From the project root, run `npm run install:all`. Configure the services in the table below using their `.env.example` files. Share `JWT_ACCESS_SECRET` across auth, inventory, cart and order. Use the same private `PAYMENT_INTERNAL_API_KEY` for order and payment. For mobile payment, follow the [public HTTPS setup](PAYMENT.md#access-from-a-phone) before creating the order.
+
+Run these commands once, including the order migration when upgrading an existing installation.
+
+```sh
+npm run auth:init-db
+npm run inventory:init-db
+npm run order:init-db
+```
+
+Start each process in its own terminal.
+
+| Service | Command | HTTP port |
+|---|---|---|
+| Accounts and addresses | `npm run auth:dev` | 4001 |
+| Inventory | `npm run inventory:dev` | 4008 |
+| Cart | `npm run cart:dev` | 4004 |
+| QR payment | `npm run payment:dev` | 4009 |
+| Orders | `npm run order:dev` | 4005 |
+| Storefront | `npm run frontend:dev` | 3000 |
+
+1. [Sign up](http://localhost:3000/signup), add a delivery address under **Your account** and add a product to the cart.
+2. Open [Checkout](http://localhost:3000/checkout) and click **Place order**.
+3. Scan the QR code with the phone camera. Check the order and select **Confirm payment** or **Cancel payment**.
+4. Watch the order page update automatically. The default reservation lasts 15 minutes.
+
+Run `npm run payment:test` for automated coverage. See [QR payment configuration](PAYMENT.md), [catalog setup](CATALOG.md) and [deployment](DEPLOY.md) for details.
 
 ---
 
-# Amazon Clone - Microservices Architecture (Week 1: Authentication)
-
-Dự án Amazon Clone chạy native (không dùng Docker), triển khai tính năng **Authentication (Sign Up, Sign In, Sign Out, Refresh Token, Get Current User)** cho Week 1.
-
----
+## Authentication reference
 
 ## 1. Cấu Trúc Dự Án (Project Structure)
 
 ```text
-d:\project\web/
+./
 ├── package.json                       # Root script tiện ích
 ├── README.md
 ├── services/
@@ -158,7 +180,7 @@ CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
 
 ---
 
-## 3. Chạy Ứng Dụng Native (2 Terminal)
+## 3. Chạy riêng phần đăng nhập (2 terminal)
 
 ### Terminal 1: Chạy Backend `auth-service` (Port 4001)
 ```bash

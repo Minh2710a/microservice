@@ -6,9 +6,9 @@ export const getErrorMessage = (error, fallback = 'Something went wrong. Please 
   return fallback;
 };
 
-/** 34990000 -> "34.990.000 ₫" */
+/** 34990000 -> "34,990,000 VND" */
 export const formatVnd = (amount) =>
-  `${new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))} ₫`;
+  `${new Intl.NumberFormat('en-US').format(Math.round(Number(amount) || 0))} VND`;
 
 /** Remaining time as "14:59" (never negative). */
 export const formatCountdown = (ms) => {
@@ -31,5 +31,5 @@ export const timeAgo = (isoString) => {
 };
 
 
-// 15990000 -> "15.990.000đ"
-export const formatPrice = (price) => Number(price || 0).toLocaleString('vi-VN') + 'đ';
+// 15990000 -> "15,990,000 VND"
+export const formatPrice = (price) => Number(price || 0).toLocaleString('en-US') + ' VND';

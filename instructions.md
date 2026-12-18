@@ -1,11 +1,11 @@
 # Khởi động dịch vụ thanh toán
 
 1. Sao chép `services/payment-service/.env.example` thành `.env` trong cùng thư mục.
-2. Đặt cùng một giá trị cho `PAYMENT_INTERNAL_API_KEY` trong `order-service` và `payment-service`. Chỉ lưu thông tin xác thực của Stripe và VNPay trong `payment-service`.
+2. Đặt cùng một giá trị cho `PAYMENT_INTERNAL_API_KEY` trong `order-service` và `payment-service`. Đặt `PAYMENT_PUBLIC_URL` thành URL HTTPS của trang QR để dùng điện thoại ở mạng khác.
 3. Ngoài các dịch vụ bên dưới, chạy thêm `npm run payment:dev` để khởi động `payment-service` trên cổng **4009**.
 4. Truy cập `http://localhost:4009/api/payments/health` để kiểm tra trạng thái dịch vụ.
 
-Xem [hướng dẫn thanh toán](PAYMENT.md) để cấu hình việc nhận kết quả từ cổng thanh toán và chạy kiểm thử.
+Xem [hướng dẫn thanh toán](PAYMENT.md) để cấu hình QR và chạy kiểm thử.
 
 # Hướng Dẫn Kiểm Thử Chi Tiết (Toàn Bộ 9 Features: 1 → 9)
 
@@ -313,7 +313,7 @@ Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả 
 2. Vào `http://localhost:3000/checkout`.
 3. Chọn ít nhất **2 sản phẩm từ 2 Seller khác nhau** (VD: `iPhone 16 Pro Max` của *Apple Flagship Store* + `Anker Nano Charger` của *Anker Official Store*).
 4. Kiểm tra phần **Order summary** bên phải hiển thị tách thành **Package 1** và **Package 2**.
-5. Chọn phương thức thanh toán **Mock payment (demo buttons)** và bấm **Place order**.
+5. Kiểm tra **QR payment** và bấm **Place order**.
 
 **Tiêu chí đạt yêu cầu:**
 - Chuyển sang trang `/orders/<orderId>` với **1 Parent Order** trạng thái `AWAITING_PAYMENT`, có mã đơn dạng `AMZ-...`.
@@ -354,7 +354,7 @@ Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả 
 1. Ghi nhớ số lượng tồn kho hiện tại (`N`) của 1 SKU trên `/checkout` (VD: `Anker 737 Power Bank`).
 2. Đặt 1 đơn hàng gồm 2 chiếc sản phẩm đó → chuyển sang `/orders/<id>` ở trạng thái `AWAITING_PAYMENT`.
 3. Kiểm tra đồng hồ đếm ngược 15 phút (`14:5x`) đang chạy, và kiểm tra tồn kho trên `/checkout` đã giảm còn `N - 2`.
-4. Quay lại `/orders/<id>`, bấm nút **Mock: fast-forward 15 min** (hoặc đợi hết 15 phút thực tế).
+4. Quay lại `/orders/<id>`, đợi hết thời gian giữ hàng.
 
 **Tiêu chí đạt yêu cầu:**
 - Trạng thái Parent Order và tất cả Sub-Orders chuyển sang **`EXPIRED`**.
@@ -364,17 +364,17 @@ Mở PowerShell hoặc trình duyệt kiểm tra các endpoint sau đều trả 
 
 ### `F5-TC5`: Saga Pattern — Thanh toán Thành công vs. Thất bại (Compensating Transaction) & Hủy đơn
 **Các bước thực hiện:**
-1. **Nhánh lỗi (Compensating Transaction):**
+1. **Nhánh hủy từ trang QR:**
    - Đặt 1 đơn mới (ghi nhớ tồn kho `N` → giảm còn `N - 1`).
-   - Tại `/orders/<id>`, bấm **Mock: card declined**.
+   - Tại `/orders/<id>`, quét mã QR rồi bấm **Cancel payment**.
 2. **Nhánh hủy đơn:**
    - Đặt 1 đơn mới khác → tại `/orders/<id>`, bấm **Cancel order** → xác nhận OK.
 3. **Nhánh thành công (Happy Path):**
    - Đặt 1 đơn mới khác (chọn sản phẩm của *Apple Flagship Store* để dùng tiếp cho Feature 6 & 8).
-   - Tại `/orders/<id>`, bấm **Mock: payment succeeded**.
+   - Tại `/orders/<id>`, quét mã QR rồi bấm **Confirm payment**.
 
 **Tiêu chí đạt yêu cầu:**
-- Nhánh lỗi: Đơn chuyển sang **`PAYMENT_FAILED`**, toàn bộ Sub-Orders chuyển `PAYMENT_FAILED`, tồn kho hoàn lại đúng `N`. Trong Saga Logs ghi nhận bước bù trừ (`COMPENSATE_RELEASE_STOCK` / `COMPENSATED`).
+- Nhánh hủy từ QR: Đơn chuyển sang **`CANCELLED`**, toàn bộ Sub-Orders chuyển `CANCELLED`, tồn kho hoàn lại đúng `N`. Trong Saga Logs ghi nhận bước bù trừ (`COMPENSATE_RELEASE_STOCK` / `COMPENSATED`).
 - Nhánh hủy: Đơn chuyển **`CANCELLED`**, tồn kho hoàn lại ngay lập tức.
 - Nhánh thành công: Parent Order chuyển **`PAID`**, toàn bộ Sub-Orders chuyển **`CONFIRMED`**, tồn kho bị trừ hẳn (`reserved_stock` giảm về 0, `available_stock` giữ nguyên `N - 1`).
 
@@ -493,7 +493,7 @@ npm run inventory:assign-seller -- --email seller@amazon.test --shop "Apple Flag
 1. Ghi nhớ số lượt còn lại của mã `WELCOME50K` (hiển thị trong ngoặc `(500)` trên nút voucher tại `/checkout`).
 2. Đặt đơn có áp mã `WELCOME50K` → chuyển sang `/orders/<id>` (`AWAITING_PAYMENT`).
 3. Mở tab khác vào `/checkout`: kiểm tra số lượt còn lại của `WELCOME50K` đã giảm đi `1`.
-4. Quay lại `/orders/<id>`, bấm **Cancel order** (hoặc **Mock: card declined** / **Mock: fast-forward 15 min**).
+4. Quay lại `/orders/<id>`, bấm **Cancel order** (hoặc **Cancel payment** trên trang QR).
 5. Tải lại `/checkout` kiểm tra lại số lượt còn lại của `WELCOME50K`.
 
 **Tiêu chí đạt yêu cầu:**

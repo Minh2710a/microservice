@@ -18,13 +18,13 @@ const actions = {
     title: 'Create SPU (Product)',
     method: 'POST',
     path: '/products',
-    body: { name: 'Demo Laptop', brand: 'Demo', description: '', categoryId: 'CATEGORY_ID', specs: [{ key: 'ram', value: 16 }], variationAxes: [{ key: 'color', values: ['Silver', 'Black'] }] },
+    body: { name: 'Silver Laptop', brand: 'Acme', description: '', categoryId: 'CATEGORY_ID', specs: [{ key: 'ram', value: 16 }], variationAxes: [{ key: 'color', values: ['Silver', 'Black'] }] },
   },
   sku: {
     title: 'Create SKU (Variant)',
     method: 'POST',
     path: '/products/SPU_ID/skus',
-    body: { barcode: 'LAPTOP-SILVER', inventorySkuId: 'sku-demo-1', attributes: [{ key: 'color', value: 'Silver' }] },
+    body: { barcode: 'LAPTOP-SILVER', inventorySkuId: 'sku-laptop-silver', attributes: [{ key: 'color', value: 'Silver' }] },
   },
   update: {
     title: 'Update SPU',

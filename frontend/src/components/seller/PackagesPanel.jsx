@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { orderApi } from '@/lib/servicesApi';
 import { formatVnd, getErrorMessage } from '@/lib/format';
@@ -36,21 +36,20 @@ export default function PackagesPanel({ onChanged }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(async () => {
-    try {
-      const { data } = await orderApi.get('/api/orders/seller/sub-orders', { params: { ...(status ? { status } : {}), limit: 50 } });
-      setPackages(data.sub_orders || []);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Unable to load your orders.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [status]);
-
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    setLoading(true);
-    load();
-  }, [load]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    orderApi.get('/api/orders/seller/sub-orders', { params: { status: status || undefined, limit: 50 }, signal })
+      .then(({ data }) => {
+        if (!signal.aborted) setPackages(data.sub_orders || []);
+      })
+      .catch(err => {
+        if (!signal.aborted) setError(getErrorMessage(err, 'Unable to load your orders.'));
+      })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [status, revision]);
 
   const draftOf = (id) => drafts[id] || { carrier: CARRIERS[0], tracking: '', cancelReason: '' };
   const setDraft = (id, patch) => setDrafts((d) => ({ ...d, [id]: { ...draftOf(id), ...patch } }));
@@ -78,10 +77,10 @@ export default function PackagesPanel({ onChanged }) {
       setCancellingId('');
       setNotice(
         toStatus === 'CANCELLED' && data.refund
-          ? `${pkg.sub_order_code} cancelled · stock returned · ${data.refund.message}`
+          ? `${pkg.sub_order_code} cancelled · stock returned · ${data.refund.message || 'Refund recorded'}`
           : `${pkg.sub_order_code} → ${toStatus}`
       );
-      await load();
+      setRevision(value => value + 1);
       onChanged?.();
     } catch (err) {
       // The state machine's answer is the lesson (e.g. "A CONFIRMED package can only move to PACKING or CANCELLED")
@@ -108,7 +107,7 @@ export default function PackagesPanel({ onChanged }) {
             role="tab"
             aria-selected={status === value}
             className={`${styles.tab} ${status === value ? styles.tabOn : ''}`}
-            onClick={() => setStatus(value)}
+            onClick={() => { if (status !== value) { setLoading(true); setStatus(value); } }}
           >
             {label}
           </button>
@@ -198,7 +197,7 @@ export default function PackagesPanel({ onChanged }) {
                   )}
 
                   {user?.role === 'admin' && pkg.status !== 'SHIPPING' && (
-                    <button type="button" className={orderStyles.btn} disabled={Boolean(busy)} onClick={() => move(pkg, 'DELIVERED')} title="Demo: the server refuses to skip steps">
+                    <button type="button" className={orderStyles.btn} disabled={Boolean(busy)} onClick={() => move(pkg, 'DELIVERED')} title="Complete each shipping step in order">
                       Try skipping to Delivered
                     </button>
                   )}
