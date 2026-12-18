@@ -555,6 +555,6 @@ export const resetFlashVoucher = async ({ code = 'FLASH50', remaining = 1 }) => 
     return res.rows[0];
   });
 
-  redis.set(voucherRemKey(updated.id), remaining).catch(() => {});
+  await redis.set(voucherRemKey(updated.id), remaining).catch(() => {});
   return serializeVoucher(updated);
 };

@@ -10,12 +10,12 @@ import {
 } from '../config/redis.js';
 import { publish, rabbitEnabled } from '../config/rabbitmq.js';
 
-export const LOCK_STRATEGY = process.env.LOCK_STRATEGY === 'pessimistic' ? 'pessimistic' : 'optimistic';
+export const LOCK_STRATEGY = process.env.LOCK_STRATEGY === 'optimistic' ? 'optimistic' : 'pessimistic';
 
 const DEFAULT_TTL_SECONDS = 900; // 15 minutes
 const MIN_TTL_SECONDS = 30;
 const MAX_TTL_SECONDS = 3600;
-const MAX_OPTIMISTIC_RETRIES = 4;
+const MAX_OPTIMISTIC_RETRIES = 12;
 
 const SNAPSHOT_COLUMNS = `sku_id, spu_id, seller_id, seller_name, product_title, variant_label,
   thumbnail_url, unit_price, available_stock, reserved_stock, low_stock_threshold, is_flash_sale`;

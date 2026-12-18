@@ -230,7 +230,78 @@ export const placeOrder = async ({ userId, buyerName, idempotencyKey, items, vou
     throw error;
   }
 
-  /* ---- 3. RESERVE_STOCK: gRPC -> Redis Lua (Tier 1) + NeonDB lock (Tier 2) ---- */
+  const releaseVouchersQuietly = async (ids) => {
+    if (!ids || ids.length === 0) return;
+    await withTransaction((client) => releaseVouchersInTx(client, orderId)).catch(() => {});
+    await releaseVouchersRedis(orderId, ids);
+  };
+
+  /* ---- 3. RESERVE_VOUCHERS: Redis Lua + NeonDB lock (fail fast before locking stock) ---- */
+  let discountAmount = 0;
+  let finalTotal = total;
+  let reservedVoucherIds = [];
+  let appliedVouchers = [];
+
+  if (voucherCodes.length > 0) {
+    let voucherRes;
+    try {
+      voucherRes = await reserveVouchersForOrder({ orderId, userId, packages, voucherCodes });
+    } catch (error) {
+      console.error('[Saga] reserveVouchersForOrder failed:', error.message);
+      await failOrder(orderId, {
+        status: 'CANCELLED',
+        subStatus: 'CANCELLED',
+        reason: 'VOUCHER_ERROR',
+        step: 'RESERVE_VOUCHERS',
+        error: error.message,
+      });
+      return reply(500, { success: false, code: 'VOUCHER_ERROR', message: 'Could not apply vouchers. Please try again.' });
+    }
+
+    if (!voucherRes.ok) {
+      await failOrder(orderId, {
+        status: 'CANCELLED',
+        subStatus: 'CANCELLED',
+        reason: voucherRes.message,
+        step: 'RESERVE_VOUCHERS',
+        error: voucherRes.message,
+        payload: { code: voucherRes.code },
+      });
+      return reply(voucherRes.statusCode, {
+        success: false,
+        code: voucherRes.code,
+        message: voucherRes.message,
+        order_code: orderCode,
+      });
+    }
+
+    discountAmount = voucherRes.totalDiscount;
+    finalTotal = Math.max(0, total - discountAmount);
+    reservedVoucherIds = voucherRes.voucherIds;
+    appliedVouchers = voucherRes.applied;
+
+    // Persist discounted totals onto parent & sub-orders before reserving stock / initiating payment
+    await withTransaction(async (client) => {
+      await client.query('UPDATE orders SET discount_amount = $2, total_amount = $3, updated_at = NOW() WHERE id = $1', [
+        orderId,
+        discountAmount,
+        finalTotal,
+      ]);
+      for (const pkg of packages) {
+        const subDiscount = voucherRes.packageDiscount.get(pkg.seller_id) || 0;
+        const subTotal = Math.max(0, pkg.total - subDiscount);
+        await client.query(
+          'UPDATE sub_orders SET discount_amount = $2, total_amount = $3, updated_at = NOW() WHERE id = $1',
+          [pkg.subOrderId, subDiscount, subTotal]
+        );
+      }
+      await logSaga(client.query.bind(client), orderId, 'RESERVE_VOUCHERS', 'SUCCEEDED', {
+        payload: { codes: appliedVouchers.map((a) => a.voucher.code), discount: discountAmount },
+      });
+    });
+  }
+
+  /* ---- 3.5. RESERVE_STOCK: gRPC -> Redis Lua (Tier 1) + NeonDB lock (Tier 2) ---- */
   let reservation;
   try {
     reservation = await inventory.reserveStock({
@@ -240,9 +311,9 @@ export const placeOrder = async ({ userId, buyerName, idempotencyKey, items, vou
       ttlSeconds: RESERVATION_TTL_SECONDS,
     });
   } catch (error) {
-    // Outcome unknown (timeout...): the inventory-service releases a hold that nobody
-    // confirms after the reservation window, so nothing can leak for long.
+    // Outcome unknown (timeout...): compensate vouchers; inventory-service expiry worker releases any leaked hold.
     console.error('[Saga] reserveStock transport failure:', error.message);
+    await releaseVouchersQuietly(reservedVoucherIds);
     await failOrder(orderId, {
       status: 'CANCELLED',
       subStatus: 'CANCELLED',
@@ -256,6 +327,7 @@ export const placeOrder = async ({ userId, buyerName, idempotencyKey, items, vou
   if (!reservation.success) {
     const code = reservation.error_code || 'RESERVE_FAILED';
     const outOfStock = code === 'OUT_OF_STOCK';
+    await releaseVouchersQuietly(reservedVoucherIds);
     await failOrder(orderId, {
       status: outOfStock ? 'OUT_OF_STOCK' : 'CANCELLED',
       subStatus: 'CANCELLED',
@@ -280,6 +352,7 @@ export const placeOrder = async ({ userId, buyerName, idempotencyKey, items, vou
   );
   if (drift) {
     await releaseQuietly(reservation.reservation_id, orderId, 'PRICE_CHANGED');
+    await releaseVouchersQuietly(reservedVoucherIds);
     await failOrder(orderId, {
       status: 'CANCELLED',
       subStatus: 'CANCELLED',
@@ -292,73 +365,6 @@ export const placeOrder = async ({ userId, buyerName, idempotencyKey, items, vou
       code: 'PRICE_CHANGED',
       message: 'A price changed while you were ordering. Please review your cart and try again.',
       failed_sku_id: drift.sku_id,
-    });
-  }
-
-  /* ---- 3.5. RESERVE_VOUCHERS: Redis Lua + NeonDB lock (compensates stock on failure) ---- */
-  let discountAmount = 0;
-  let finalTotal = total;
-  let reservedVoucherIds = [];
-  let appliedVouchers = [];
-
-  if (voucherCodes.length > 0) {
-    let voucherRes;
-    try {
-      voucherRes = await reserveVouchersForOrder({ orderId, userId, packages, voucherCodes });
-    } catch (error) {
-      console.error('[Saga] reserveVouchersForOrder failed:', error.message);
-      await releaseQuietly(reservation.reservation_id, orderId, 'VOUCHER_ERROR');
-      await failOrder(orderId, {
-        status: 'CANCELLED',
-        subStatus: 'CANCELLED',
-        reason: 'VOUCHER_ERROR',
-        step: 'RESERVE_VOUCHERS',
-        error: error.message,
-      });
-      return reply(500, { success: false, code: 'VOUCHER_ERROR', message: 'Could not apply vouchers. Please try again.' });
-    }
-
-    if (!voucherRes.ok) {
-      await releaseQuietly(reservation.reservation_id, orderId, voucherRes.code);
-      await failOrder(orderId, {
-        status: 'CANCELLED',
-        subStatus: 'CANCELLED',
-        reason: voucherRes.message,
-        step: 'RESERVE_VOUCHERS',
-        error: voucherRes.message,
-        payload: { code: voucherRes.code },
-      });
-      return reply(voucherRes.statusCode, {
-        success: false,
-        code: voucherRes.code,
-        message: voucherRes.message,
-        order_code: orderCode,
-      });
-    }
-
-    discountAmount = voucherRes.totalDiscount;
-    finalTotal = Math.max(0, total - discountAmount);
-    reservedVoucherIds = voucherRes.voucherIds;
-    appliedVouchers = voucherRes.applied;
-
-    // Persist discounted totals onto parent & sub-orders before initiating payment
-    await withTransaction(async (client) => {
-      await client.query('UPDATE orders SET discount_amount = $2, total_amount = $3, updated_at = NOW() WHERE id = $1', [
-        orderId,
-        discountAmount,
-        finalTotal,
-      ]);
-      for (const pkg of packages) {
-        const subDiscount = voucherRes.packageDiscount.get(pkg.seller_id) || 0;
-        const subTotal = Math.max(0, pkg.total - subDiscount);
-        await client.query(
-          'UPDATE sub_orders SET discount_amount = $2, total_amount = $3, updated_at = NOW() WHERE id = $1',
-          [pkg.subOrderId, subDiscount, subTotal]
-        );
-      }
-      await logSaga(client.query.bind(client), orderId, 'RESERVE_VOUCHERS', 'SUCCEEDED', {
-        payload: { codes: appliedVouchers.map((a) => a.voucher.code), discount: discountAmount },
-      });
     });
   }
 

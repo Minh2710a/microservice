@@ -126,15 +126,14 @@ export const listSubOrders = async (req, res) => {
     const status = SUB_ORDER_STATUSES.includes(req.query.status) ? req.query.status : null;
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 30, 1), 100);
 
-    // Show paid packages plus seller-cancelled packages (hide unpaid/expired checkout drafts)
+    // Show pending (awaiting payment), paid, and cancelled packages for the seller (or all for admin)
     const rows = await query(
       `SELECT s.*, o.order_code, o.shipping_address, o.payment_method
        FROM sub_orders s JOIN orders o ON o.id = s.parent_order_id
        WHERE ($1::uuid IS NULL OR s.seller_id = $1)
          AND s.status = ANY($2::varchar[])
          AND ($3::varchar IS NULL OR s.status = $3)
-         AND (s.status <> 'CANCELLED' OR s.confirmed_at IS NOT NULL)
-       ORDER BY CASE s.status WHEN 'CONFIRMED' THEN 0 WHEN 'PACKING' THEN 1 WHEN 'SHIPPING' THEN 2 WHEN 'DELIVERED' THEN 3 ELSE 4 END,
+       ORDER BY CASE s.status WHEN 'PENDING' THEN 0 WHEN 'CONFIRMED' THEN 1 WHEN 'PACKING' THEN 2 WHEN 'SHIPPING' THEN 3 WHEN 'DELIVERED' THEN 4 ELSE 5 END,
                 s.created_at DESC
        LIMIT $4`,
       [sellerId, SELLER_VISIBLE_STATUSES, status, limit]

@@ -10,6 +10,7 @@ import styles from './seller.module.css';
 
 const TABS = [
   ['', 'All'],
+  ['PENDING', 'Pending'],
   ['CONFIRMED', 'To pack'],
   ['PACKING', 'Packing'],
   ['SHIPPING', 'Shipping'],

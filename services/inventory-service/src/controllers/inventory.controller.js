@@ -28,10 +28,14 @@ export const getSkuById = async (req, res) => {
 /**
  * POST /api/inventory/demo/flash-sale-reset   { sku_id, stock }
  * Demo only: puts a flash-sale SKU back to `stock` units so the concurrency simulator can be
- * re-run. Never available in production.
+ * re-run. Disabled in production unless ENABLE_DEMO_ENDPOINTS=true is explicitly set.
  */
+const demoEnabled = () =>
+  process.env.ENABLE_DEMO_ENDPOINTS === 'true' ||
+  (process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEMO_ENDPOINTS !== 'false');
+
 export const flashSaleReset = async (req, res) => {
-  if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEMO_ENDPOINTS === 'false') {
+  if (!demoEnabled()) {
     return res.status(404).json({ success: false, message: 'Not found.' });
   }
 

@@ -9,11 +9,11 @@ const poolConfig = process.env.DATABASE_URL
   ? {
       connectionString: process.env.DATABASE_URL,
       ssl: {
-        rejectUnauthorized: false, // Required for NeonDB serverless connections
+        rejectUnauthorized: false, // Required for NeonDB / Supabase serverless connections
       },
-      max: 10,
+      max: Number(process.env.PG_POOL_MAX) || 4,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 30000, // 30s for Neon serverless wake-up (cold-start)
+      connectionTimeoutMillis: 30000,
     }
   : {
       host: process.env.PG_HOST || 'localhost',
@@ -30,12 +30,35 @@ pool.on('error', (err) => {
   console.error('[NeonDB Pool Error]: Unexpected error on idle client', err.message);
 });
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isTransientPoolError = (err) =>
+  err?.code === '53300' ||
+  err?.code === 'XX000' ||
+  /MaxClientsInSessionMode|max clients reached|too many clients|Connection terminated unexpectedly/i.test(err?.message || '');
+
+const connectWithRetry = async (maxAttempts = 5) => {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await pool.connect();
+    } catch (error) {
+      if (!isTransientPoolError(error) || attempt === maxAttempts) throw error;
+      await sleep(120 * attempt + Math.floor(Math.random() * 120));
+    }
+  }
+};
+
 export const query = async (text, params) => {
-  try {
-    return await pool.query(text, params);
-  } catch (error) {
-    console.error(`[NeonDB Query Error]: ${error.message} - Query: ${text.replace(/\s+/g, ' ').slice(0, 120)}`);
-    throw error;
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      return await pool.query(text, params);
+    } catch (error) {
+      if (isTransientPoolError(error) && attempt < 5) {
+        await sleep(120 * attempt + Math.floor(Math.random() * 120));
+        continue;
+      }
+      console.error(`[NeonDB Query Error]: ${error.message} - Query: ${text.replace(/\s+/g, ' ').slice(0, 120)}`);
+      throw error;
+    }
   }
 };
 
@@ -44,7 +67,7 @@ export const query = async (text, params) => {
  * Commits when `fn` resolves, rolls back (and rethrows) when it throws.
  */
 export const withTransaction = async (fn) => {
-  const client = await pool.connect();
+  const client = await connectWithRetry();
   try {
     await client.query('BEGIN');
     const result = await fn(client);

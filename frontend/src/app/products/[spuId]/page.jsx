@@ -111,7 +111,16 @@ function ProductDetail() {
                     <strong>{formatVnd(v.unit_price)}</strong>
                     {' · '}
                     {soldOut ? <strong style={{ color: '#a12622' }}>Sold out</strong> : `${v.available_stock} in stock`}
-                    {!soldOut && (
+                    {soldOut ? (
+                      <button
+                        type="button"
+                        className={orderStyles.btn}
+                        style={{ padding: '6px 14px', fontSize: 12, opacity: 0.45, cursor: 'not-allowed' }}
+                        disabled
+                      >
+                        Out of stock
+                      </button>
+                    ) : (
                       <button
                         type="button"
                         className={`${orderStyles.btn} ${orderStyles.btnPrimary}`}
