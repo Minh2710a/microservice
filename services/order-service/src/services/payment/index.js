@@ -2,9 +2,10 @@ import { randomUUID } from 'crypto';
 import { stripeEnabled, createStripeSession, refundStripeSession } from './stripe.js';
 import { vnpayEnabled, createVnpayUrl } from './vnpay.js';
 
-/** Mock payment (buttons in the UI) is a demo tool: never offered in production. */
+/** Mock payment (buttons in the UI) is a demo tool: disabled in production unless ENABLE_DEMO_ENDPOINTS=true. */
 export const mockEnabled = () =>
-  process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEMO_ENDPOINTS !== 'false';
+  process.env.ENABLE_DEMO_ENDPOINTS === 'true' ||
+  (process.env.NODE_ENV !== 'production' && process.env.ENABLE_DEMO_ENDPOINTS !== 'false');
 
 const ENABLED = {
   mock: mockEnabled,

@@ -44,6 +44,19 @@ async function jsonFetch(url, opts = {}) {
   return { status: res.status, headers: res.headers, data };
 }
 
+function summarizeResponses(responses) {
+  const statuses = new Map();
+  const codes = new Map();
+  for (const r of responses) {
+    statuses.set(r.status, (statuses.get(r.status) || 0) + 1);
+    const code = r.data?.code || (r.status >= 400 ? r.data?.message?.slice(0, 40) || 'NO_BODY' : null);
+    if (code) codes.set(code, (codes.get(code) || 0) + 1);
+  }
+  const statusStr = [...statuses.entries()].map(([k, v]) => `${k}=${v}`).join(', ');
+  const codeStr = [...codes.entries()].map(([k, v]) => `${k}=${v}`).join(', ');
+  return `statuses=[${statusStr}]${codeStr ? `, codes=[${codeStr}]` : ''}`;
+}
+
 async function run() {
   console.log(`\n=== Amazon Clone CLI Concurrency Test Suite ===`);
   console.log(`Signing in as ${email} ...`);
@@ -117,11 +130,14 @@ async function run() {
   // TEST 2: Flash Sale Overselling Prevention (stock = 1, 50 concurrent buyers)
   // -------------------------------------------------------------------------
   {
-    await jsonFetch(`${INVENTORY_URL}/api/inventory/demo/flash-sale-reset`, {
+    const resetRes = await jsonFetch(`${INVENTORY_URL}/api/inventory/demo/flash-sale-reset`, {
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({ sku_id: flashSku.sku_id, stock: 1 }),
     });
+    if (resetRes.status !== 200) {
+      console.warn(`\n[2] Warning: flash-sale-reset returned HTTP ${resetRes.status}:`, resetRes.data);
+    }
 
     const body = JSON.stringify({
       items: [{ sku_id: flashSku.sku_id, quantity: 1 }],
@@ -149,6 +165,7 @@ async function run() {
     if (!pass) failed++;
     console.log(`\n[2] Flash Sale (stock=1, 50 concurrent buyers, ${elapsed}ms): ${pass ? 'PASS' : 'FAIL'}`);
     console.log(`    winners(201)=${winners.length}, soldOut(409)=${soldOut}, stockAfter=${stockAfter}`);
+    if (!pass) console.log(`    breakdown: ${summarizeResponses(responses)}`);
 
     for (const w of winners) {
       await jsonFetch(`${ORDER_URL}/api/orders/${w.data.order.id}/cancel`, { method: 'POST', headers: authHeaders });
@@ -159,11 +176,14 @@ async function run() {
   // TEST 3: Flash Coupon (FLASH50 remaining = 1, 20 concurrent buyers)
   // -------------------------------------------------------------------------
   {
-    await jsonFetch(`${ORDER_URL}/api/orders/vouchers/demo/reset`, {
+    const resetRes = await jsonFetch(`${ORDER_URL}/api/orders/vouchers/demo/reset`, {
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({ code: 'FLASH50', remaining: 1 }),
     });
+    if (resetRes.status !== 200) {
+      console.warn(`\n[3] Warning: vouchers/demo/reset returned HTTP ${resetRes.status}:`, resetRes.data);
+    }
 
     const body = JSON.stringify({
       items: [{ sku_id: normalSku.sku_id, quantity: 1 }],
@@ -189,6 +209,7 @@ async function run() {
     if (!pass) failed++;
     console.log(`\n[3] Flash Coupon FLASH50 (remaining=1, 20 concurrent buyers, ${elapsed}ms): ${pass ? 'PASS' : 'FAIL'}`);
     console.log(`    winners(201)=${winners.length}, exhausted(409)=${exhausted}`);
+    if (!pass) console.log(`    breakdown: ${summarizeResponses(responses)}`);
 
     for (const w of winners) {
       await jsonFetch(`${ORDER_URL}/api/orders/${w.data.order.id}/cancel`, { method: 'POST', headers: authHeaders });
