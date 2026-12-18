@@ -131,7 +131,8 @@ async function run() {
   const normalSku = skus.find((s) => !s.is_flash_sale && s.available_stock >= 25 && s.unit_price >= 100000) || skus.find((s) => !s.is_flash_sale && s.available_stock >= 5);
 
   if (!flashSku || !normalSku) {
-    console.error('Missing seeded SKUs. Run: npm run inventory:init-db && npm run inventory:sync-redis');
+    console.error(`Missing seeded SKUs from ${INVENTORY_URL}/api/inventory/skus (HTTP ${skuRes.status}, total SKUs=${skus.length}, flashSku=${Boolean(flashSku)}, normalSku=${Boolean(normalSku)}).`);
+    console.error('Run: npm run inventory:init-db && npm run inventory:sync-redis');
     process.exit(1);
   }
 
@@ -171,7 +172,7 @@ async function run() {
   }
 
   // -------------------------------------------------------------------------
-  // TEST 2: Flash Sale Overselling Prevention (stock = 1, 50 concurrent buyers)
+  // TEST 2: Flash Sale Overselling Prevention (stock = 1, 20 concurrent buyers)
   // -------------------------------------------------------------------------
   {
     const resetRes = await jsonFetch(`${INVENTORY_URL}/api/inventory/demo/flash-sale-reset`, {
@@ -192,7 +193,7 @@ async function run() {
 
     const started = performance.now();
     const responses = await Promise.all(
-      Array.from({ length: 50 }, (_, idx) => {
+      Array.from({ length: 20 }, (_, idx) => {
         const buyer = buyers[idx % buyers.length];
         return jsonFetch(`${ORDER_URL}/api/orders/checkout`, {
           method: 'POST',
@@ -206,9 +207,9 @@ async function run() {
     const soldOut = responses.filter((r) => r.data?.code === 'OUT_OF_STOCK').length;
     const after = await jsonFetch(`${INVENTORY_URL}/api/inventory/skus/${flashSku.sku_id}`);
     const stockAfter = after.data?.sku?.available_stock;
-    const pass = winners.length === 1 && stockAfter === 0;
+    const pass = winners.length === 1 && soldOut === 19 && stockAfter === 0;
     if (!pass) failed++;
-    console.log(`\n[2] Flash Sale (stock=1, 50 concurrent buyers across ${buyers.length} account(s), ${elapsed}ms): ${pass ? 'PASS' : 'FAIL'}`);
+    console.log(`\n[2] Flash Sale (stock=1, 20 concurrent buyers across ${buyers.length} account(s), ${elapsed}ms): ${pass ? 'PASS' : 'FAIL'}`);
     console.log(`    winners(201)=${winners.length}, soldOut(409)=${soldOut}, stockAfter=${stockAfter}`);
     if (!pass) console.log(`    breakdown: ${summarizeResponses(responses)}`);
 

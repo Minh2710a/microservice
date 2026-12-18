@@ -20,7 +20,7 @@ export const nextSellerStatuses = (status) => SELLER_TRANSITIONS[status] || [];
 export const PAID_SUB_STATUSES = ['CONFIRMED', 'PACKING', 'SHIPPING', 'DELIVERED'];
 
 /** Statuses visible in the Seller Central package queue. */
-export const SELLER_VISIBLE_STATUSES = [...PAID_SUB_STATUSES, 'CANCELLED'];
+export const SELLER_VISIBLE_STATUSES = ['PENDING', ...PAID_SUB_STATUSES, 'CANCELLED'];
 
 const TRACKING_REGEX = /^[A-Za-z0-9._\- ]{3,100}$/;
 
