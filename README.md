@@ -1,4 +1,4 @@
-# Amazon Clone với kiến trúc vi dịch vụ
+# Amazon Clone với kiến trúc microservice
 
 Cửa hàng sử dụng **thanh toán bằng mã QR** cho tất cả đơn hàng mới. Người mua dùng camera điện thoại để quét mã QR qua bất kỳ kết nối Internet nào. Mã QR mở đường dẫn `/amazon-clone/checkout/payment/<sessionId>` qua HTTPS. Trang thanh toán hiển thị tên người mua, sản phẩm, số lượng, phí vận chuyển, các khoản giảm giá và tổng tiền bằng VND. Toàn bộ giao diện thanh toán sử dụng tiếng Anh.
 
