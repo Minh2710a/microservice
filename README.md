@@ -1,14 +1,21 @@
-# Amazon Clone Microservices
+# Amazon Clone với kiến trúc vi dịch vụ
 
-The storefront uses **QR payment** for every new order. The buyer scans the QR code with a phone camera on any Internet connection. The code opens `/amazon-clone/checkout/payment/<sessionId>` over HTTPS. The page shows the buyer, products, quantities, shipping, discounts and total in VND. All payment screens use English.
+Cửa hàng sử dụng **thanh toán bằng mã QR** cho tất cả đơn hàng mới. Người mua dùng camera điện thoại để quét mã QR qua bất kỳ kết nối Internet nào. Mã QR mở đường dẫn `/amazon-clone/checkout/payment/<sessionId>` qua HTTPS. Trang thanh toán hiển thị tên người mua, sản phẩm, số lượng, phí vận chuyển, các khoản giảm giá và tổng tiền bằng VND. Toàn bộ giao diện thanh toán sử dụng tiếng Anh.
 
-**Payment scope.** Confirming updates the order and commits inventory. Cancelling releases the reservation and vouchers. No bank transfer, card charge or external settlement takes place. A `PAID` status records the buyer's confirmation and does not establish receipt of funds.
+**Đây là tính năng mô phỏng thanh toán.** Khi người mua xác nhận, hệ thống cập nhật đơn hàng và trừ số lượng hàng đã giữ trong kho. Nếu người mua hủy, hệ thống trả lại số hàng và mã giảm giá đã giữ. Hệ thống không chuyển khoản, không trừ tiền từ thẻ và không xử lý giao dịch qua bên thứ ba. Trạng thái `PAID` chỉ ghi nhận thao tác xác nhận của người mua, không chứng minh người bán đã nhận tiền.
 
-## Run checkout locally
+<a id="run-checkout-locally"></a>
 
-Use Node.js 24, npm, PostgreSQL and Redis. From the project root, run `npm run install:all`. Configure the services in the table below using their `.env.example` files. Share `JWT_ACCESS_SECRET` across auth, inventory, cart and order. Use the same private `PAYMENT_INTERNAL_API_KEY` for order and payment. For mobile payment, follow the [public HTTPS setup](PAYMENT.md#access-from-a-phone) before creating the order.
+## Chạy quy trình đặt hàng và thanh toán trên máy cá nhân
 
-Run these commands once, including the order migration when upgrading an existing installation.
+Chuẩn bị Node.js 24, npm, PostgreSQL và Redis. Từ thư mục gốc của dự án, chạy `npm run install:all` để cài đặt các thư viện.
+
+- Cấu hình các dịch vụ trong bảng bên dưới theo tệp `.env.example` của từng dịch vụ.
+- Dùng cùng một giá trị `JWT_ACCESS_SECRET` cho các dịch vụ xác thực, kho hàng, giỏ hàng và đơn hàng.
+- Dùng chung khóa bí mật `PAYMENT_INTERNAL_API_KEY` cho dịch vụ đơn hàng và dịch vụ thanh toán.
+- Nếu muốn quét mã bằng điện thoại, hãy [thiết lập địa chỉ HTTPS công khai](PAYMENT.md#access-from-a-phone) trước khi tạo đơn hàng.
+
+Chạy các lệnh sau một lần để khởi tạo cơ sở dữ liệu. Nếu đang nâng cấp hệ thống đã cài đặt, hãy chạy cả `npm run order:init-db` để cập nhật cấu trúc dữ liệu đơn hàng.
 
 ```sh
 npm run auth:init-db
@@ -16,89 +23,89 @@ npm run inventory:init-db
 npm run order:init-db
 ```
 
-Start each process in its own terminal.
+Mở một cửa sổ dòng lệnh riêng cho từng dịch vụ và chạy lệnh tương ứng từ thư mục gốc.
 
-| Service | Command | HTTP port |
+| Dịch vụ | Lệnh khởi động | Cổng HTTP |
 |---|---|---|
-| Accounts and addresses | `npm run auth:dev` | 4001 |
-| Inventory | `npm run inventory:dev` | 4008 |
-| Cart | `npm run cart:dev` | 4004 |
-| QR payment | `npm run payment:dev` | 4009 |
-| Orders | `npm run order:dev` | 4005 |
-| Storefront | `npm run frontend:dev` | 3000 |
+| Tài khoản và địa chỉ | `npm run auth:dev` | 4001 |
+| Kho hàng | `npm run inventory:dev` | 4008 |
+| Giỏ hàng | `npm run cart:dev` | 4004 |
+| Thanh toán bằng mã QR | `npm run payment:dev` | 4009 |
+| Đơn hàng | `npm run order:dev` | 4005 |
+| Giao diện cửa hàng | `npm run frontend:dev` | 3000 |
 
-1. [Sign up](http://localhost:3000/signup), add a delivery address under **Your account** and add a product to the cart.
-2. Open [Checkout](http://localhost:3000/checkout) and click **Place order**.
-3. Scan the QR code with the phone camera. Check the order and select **Confirm payment** or **Cancel payment**.
-4. Watch the order page update automatically. The default reservation lasts 15 minutes.
+### Thử đặt hàng và thanh toán
 
-Run `npm run payment:test` for automated coverage. See [QR payment configuration](PAYMENT.md), [catalog setup](CATALOG.md) and [deployment](DEPLOY.md) for details.
+1. [Đăng ký tài khoản](http://localhost:3000/signup), thêm địa chỉ giao hàng trong mục **Your account** rồi thêm sản phẩm vào giỏ hàng.
+2. Mở [trang thanh toán](http://localhost:3000/checkout) và nhấn **Place order** để đặt hàng.
+3. Dùng camera điện thoại quét mã QR. Kiểm tra đơn hàng rồi chọn **Confirm payment** để xác nhận hoặc **Cancel payment** để hủy.
+4. Theo dõi trạng thái tự động cập nhật trên trang đơn hàng. Mặc định, hệ thống giữ hàng trong 15 phút.
+
+Chạy `npm run payment:test` để kiểm thử tự động. Xem thêm hướng dẫn [cấu hình thanh toán bằng mã QR](PAYMENT.md), [thiết lập danh mục sản phẩm](CATALOG.md) và [triển khai hệ thống](DEPLOY.md).
 
 ---
 
-## Authentication reference
+## Hướng dẫn cấu hình và sử dụng dịch vụ xác thực
 
-## 1. Cấu Trúc Dự Án (Project Structure)
+### 1. Cấu trúc thư mục liên quan đến xác thực
 
 ```text
 ./
-├── package.json                       # Root script tiện ích
+├── package.json                       # Các lệnh tiện ích chạy từ thư mục gốc
 ├── README.md
 ├── services/
-│   └── auth-service/                  # Express.js (Chạy ở port 4001)
-│       ├── .env                       # Cấu hình môi trường (NeonDB, Upstash Redis, JWT)
+│   └── auth-service/                  # Dịch vụ Express.js chạy trên cổng 4001
+│       ├── .env                       # Cấu hình NeonDB, Upstash Redis và JWT
 │       ├── .env.example
 │       ├── package.json
 │       └── src/
-│           ├── index.js               # Entry point Express, cấu hình CORS & Cookie Parser
+│           ├── index.js               # Khởi tạo Express, cấu hình CORS và đọc cookie
 │           ├── config/
-│           │   ├── db.js              # Kết nối NeonDB qua thư viện pg (Pool)
-│           │   └── redis.js           # Kết nối Upstash Redis qua ioredis
+│           │   ├── db.js              # Quản lý nhóm kết nối NeonDB bằng pg
+│           │   └── redis.js           # Kết nối Upstash Redis bằng ioredis
 │           ├── controllers/
-│           │   └── auth.controller.js # Xử lý signup, signin, signout, refresh, getCurrentUser
+│           │   └── auth.controller.js # Xử lý đăng ký, đăng nhập, đăng xuất, làm mới phiên và lấy thông tin người dùng
 │           ├── middleware/
-│           │   └── auth.middleware.js # Middleware xác thực Bearer accessToken
+│           │   └── auth.middleware.js # Xác thực mã truy cập theo cơ chế Bearer
 │           ├── routes/
-│           │   └── auth.routes.js     # Định tuyến /api/auth/*
+│           │   └── auth.routes.js     # Định tuyến các yêu cầu đến /api/auth/*
 │           └── scripts/
-│               └── init-db.js         # Migration tạo bảng users trên NeonDB
-└── frontend/                          # Next.js App Router (Chạy ở port 3000)
-    ├── .env.local                     # Biến môi trường frontend (NEXT_PUBLIC_AUTH_API_URL)
+│               └── init-db.js         # Khởi tạo bảng users trên NeonDB
+└── frontend/                          # Giao diện Next.js App Router chạy trên cổng 3000
+    ├── .env.local                     # Biến môi trường NEXT_PUBLIC_AUTH_API_URL
     ├── .env.local.example
     ├── package.json
     └── src/
-        ├── middleware.js              # Next.js Middleware chặn /orders và /checkout
+        ├── middleware.js              # Kiểm tra phiên khi truy cập /orders, /account và /seller
         ├── components/
-        │   └── AmazonLogo.jsx         # Logo Amazon phong cách SVG
+        │   └── AmazonLogo.jsx         # Biểu trưng Amazon ở định dạng SVG
         ├── context/
-        │   └── AuthContext.jsx        # Quản lý state đăng nhập toàn ứng dụng
+        │   └── AuthContext.jsx        # Quản lý trạng thái đăng nhập trên toàn ứng dụng
         ├── lib/
-        │   └── axios.js               # Axios instance (withCredentials, Interceptors auto-refresh)
+        │   └── axios.js               # Cấu hình Axios để gửi cookie và tự động làm mới mã truy cập
         └── app/
-            ├── globals.css            # Pure CSS Design System phong cách Amazon
-            ├── layout.jsx             # Root layout bao bọc bởi AuthProvider
-            ├── page.jsx               # Trang chủ hiển thị trạng thái và test API
+            ├── globals.css            # Định dạng chung cho giao diện theo phong cách Amazon
+            ├── layout.jsx             # Bố cục gốc tích hợp AuthProvider
+            ├── page.jsx               # Trang chủ
             ├── (auth)/
-            │   ├── auth.module.css    # CSS Modules cho form đăng nhập/đăng ký Amazon
-            │   ├── signin/page.jsx    # Trang /signin chuẩn style Amazon
-            │   └── signup/page.jsx    # Trang /signup chuẩn style Amazon
-            ├── orders/page.jsx        # Trang /orders được bảo vệ bởi middleware
-            └── checkout/page.jsx      # Trang /checkout được bảo vệ bởi middleware
+            │   ├── auth.module.css    # Định dạng biểu mẫu đăng nhập và đăng ký
+            │   ├── signin/page.jsx    # Trang đăng nhập /signin
+            │   └── signup/page.jsx    # Trang đăng ký /signup
+            ├── orders/page.jsx        # Trang đơn hàng /orders
+            └── checkout/page.jsx      # Trang thanh toán /checkout
 ```
 
----
+### 2. Cài đặt và cấu hình môi trường
 
-## 2. Cài Đặt và Cấu Hình Môi Trường
+#### Yêu cầu
 
-### Yêu cầu môi trường
+- **Node.js 20.9 trở lên** theo yêu cầu của Next.js 16, kèm theo `npm`.
+- Tài khoản [Neon](https://neon.tech) để lấy chuỗi kết nối PostgreSQL (`DATABASE_URL`).
+- Tài khoản [Upstash](https://upstash.com) để lấy chuỗi kết nối Redis (`UPSTASH_REDIS_URL`).
 
-- **Node.js 20.9+** (Next.js 16 yêu cầu), kèm `npm`.
-- Tài khoản **[Neon](https://neon.tech)** (PostgreSQL) để lấy `DATABASE_URL`.
-- Tài khoản **[Upstash](https://upstash.com)** (Redis) để lấy `UPSTASH_REDIS_URL`.
+#### Bước 1. Cài đặt các thư viện
 
-### Bước 1: Cài đặt dependencies
-
-Chạy lần lượt tại thư mục gốc của dự án:
+Chạy lần lượt các lệnh sau tại thư mục gốc của dự án.
 
 ```bash
 npm install
@@ -106,9 +113,9 @@ npm --prefix services/auth-service install
 npm --prefix frontend install
 ```
 
-### Bước 2: Tạo file môi trường từ file mẫu
+#### Bước 2. Tạo tệp cấu hình môi trường từ tệp mẫu
 
-Các file `.env` và `.env.local` bị `.gitignore` bỏ qua nên không có sẵn sau khi clone, cần copy từ file mẫu:
+Git bỏ qua các tệp `.env` và `.env.local` theo cấu hình trong `.gitignore`. Sau khi tải mã nguồn về máy, hãy sao chép các tệp mẫu bằng lệnh phù hợp với môi trường của bạn.
 
 ```bash
 # macOS / Linux / Git Bash
@@ -122,11 +129,11 @@ Copy-Item services/auth-service/.env.example services/auth-service/.env
 Copy-Item frontend/.env.local.example frontend/.env.local
 ```
 
-`frontend/.env.local` giữ nguyên giá trị mặc định (`NEXT_PUBLIC_AUTH_API_URL=http://localhost:4001`) nếu chạy local.
+Khi chạy trên máy cá nhân, bạn có thể giữ nguyên giá trị mặc định `NEXT_PUBLIC_AUTH_API_URL=http://localhost:4001` trong `frontend/.env.local`.
 
-### Bước 3: Điền thông tin vào `services/auth-service/.env`
+#### Bước 3. Cấu hình dịch vụ xác thực
 
-Mở file `services/auth-service/.env` và cập nhật thông tin thực tế của bạn:
+Mở `services/auth-service/.env` và thay các giá trị mẫu bằng thông tin kết nối và khóa bí mật của bạn.
 
 ```env
 PORT=4001
@@ -134,35 +141,37 @@ NODE_ENV=development
 CLIENT_URL=http://localhost:3000
 
 # 1. NeonDB (PostgreSQL)
-# Lấy từ dashboard của Neon.tech (nhớ giữ nguyên ?sslmode=require)
+# Sao chép chuỗi kết nối từ bảng điều khiển Neon và giữ nguyên ?sslmode=require
 DATABASE_URL=postgresql://[user]:[password]@[endpoint].neon.tech/neondb?sslmode=require
 
 # 2. Upstash Redis
-# Lấy từ console của Upstash (chọn Node.js / ioredis connection string có tiền tố rediss://)
+# Trong bảng điều khiển Upstash, chọn Node.js / ioredis và sao chép chuỗi bắt đầu bằng rediss://
 UPSTASH_REDIS_URL=rediss://default:[token]@[endpoint].upstash.io:6379
 
-# 3. JWT Secrets
+# 3. Khóa bí mật và thời hạn hiệu lực của JWT
 JWT_ACCESS_SECRET=super_secret_access_jwt_key_amazon_clone_min_32_chars
 JWT_REFRESH_SECRET=super_secret_refresh_jwt_key_amazon_clone_min_32_chars
 JWT_ACCESS_EXPIRES_IN=15m
 JWT_REFRESH_EXPIRES_IN=7d
 ```
 
-### Bước 4: Khởi tạo bảng `users` trên NeonDB
+#### Bước 4. Khởi tạo bảng `users` trên NeonDB
 
-Chạy lệnh sau tại thư mục gốc:
+Tại thư mục gốc, chạy lệnh sau.
 
 ```bash
 npm run auth:init-db
 ```
 
-Hoặc chạy trực tiếp trong `services/auth-service`:
+Bạn cũng có thể chuyển vào thư mục `services/auth-service` và chạy trực tiếp tệp khởi tạo.
+
 ```bash
 cd services/auth-service
 node src/scripts/init-db.js
 ```
 
-Lệnh này sẽ tự động chạy câu lệnh SQL:
+Đoạn SQL sau minh họa cách khởi tạo bảng `users` và chỉ mục cho cột `email`.
+
 ```sql
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
@@ -178,51 +187,55 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_email ON users (email);
 ```
 
----
+### 3. Chạy riêng chức năng đăng nhập
 
-## 3. Chạy riêng phần đăng nhập (2 terminal)
+Mở hai cửa sổ dòng lệnh tại thư mục gốc của dự án.
 
-### Terminal 1: Chạy Backend `auth-service` (Port 4001)
+**Cửa sổ thứ nhất** chạy dịch vụ xác thực trên cổng 4001.
+
 ```bash
 npm run auth:dev
 ```
-Backend sẽ khởi chạy tại: `http://localhost:4001` và kiểm tra kết nối với NeonDB & Upstash Redis.
 
-### Terminal 2: Chạy Frontend Next.js (Port 3000)
+Dịch vụ khởi động tại `http://localhost:4001` và kiểm tra kết nối với NeonDB và Upstash Redis.
+
+**Cửa sổ thứ hai** chạy giao diện Next.js trên cổng 3000.
+
 ```bash
 npm run frontend:dev
 ```
-Frontend sẽ khởi chạy tại: `http://localhost:3000`.
 
----
+Mở [http://localhost:3000](http://localhost:3000) trong trình duyệt để sử dụng giao diện.
 
-## 4. Chi Tiết API Endpoints (Express.js)
+### 4. Các API xác thực của Express.js
 
-| Phương thức | Endpoint | Yêu cầu xác thực | Mô tả |
+| Phương thức | Đường dẫn | Yêu cầu xác thực | Chức năng |
 |---|---|---|---|
-| `POST` | `/api/auth/signup` | Public | Đăng ký tài khoản mới, kiểm tra trùng email, hash bcrypt, lưu vào NeonDB |
-| `POST` | `/api/auth/signin` | Public | Đăng nhập, trả về `accessToken` (15m), lưu `refreshToken` vào Upstash Redis (`auth:rt:<userId>`, TTL 7 ngày) và set `httpOnly` Cookie |
-| `POST` | `/api/auth/refresh` | Cookie | Đọc `refreshToken` từ cookie, kiểm tra với Upstash Redis và cấp `accessToken` mới |
-| `POST` | `/api/auth/signout` | Cookie | Xóa key `auth:rt:<userId>` trên Upstash Redis và xóa cookie |
-| `GET` | `/api/auth/me` | Bearer Token | Lấy thông tin user hiện tại qua middleware xác thực |
-| `GET` | `/api/auth/health` | Public | Kiểm tra trạng thái kết nối của NeonDB và Upstash Redis |
+| `POST` | `/api/auth/signup` | Không yêu cầu | Kiểm tra email trùng lặp, băm mật khẩu bằng bcrypt và lưu tài khoản mới vào NeonDB. |
+| `POST` | `/api/auth/signin` | Không yêu cầu | Tạo phiên đăng nhập trên Upstash Redis, trả về `accessToken` (mặc định 15 phút) và lưu `refreshToken` (mặc định 7 ngày) trong cookie `httpOnly`. |
+| `POST` | `/api/auth/refresh` | Cookie | Đọc `refreshToken` từ cookie, kiểm tra phiên trên Upstash Redis và cấp cặp mã mới. |
+| `POST` | `/api/auth/signout` | Cookie | Thu hồi phiên của thiết bị hiện tại trên Upstash Redis và xóa cookie đăng nhập. |
+| `GET` | `/api/auth/me` | Mã truy cập Bearer | Xác thực mã truy cập và trả về thông tin người dùng hiện tại. |
+| `GET` | `/api/auth/health` | Không yêu cầu | Kiểm tra kết nối với NeonDB và Upstash Redis. |
 
----
+### 5. Giao diện và quy trình xác thực trong Next.js
 
-## 5. Frontend & Next.js Middleware Flow
+#### Giao diện theo phong cách Amazon
 
-1. **Giao diện chuẩn Amazon**:
-   - Logo Amazon với đường cong miệng cười màu cam `#FF9900`.
-   - Khung thẻ giữa màu trắng có viền `#d5d9d9` và bo góc 8px.
-   - Nút bấm chính màu vàng Amazon (`#ffd814`, hover `#f7ca00`).
-   - Hiệu ứng focus input có quầng cam sáng (`box-shadow: 0 0 3px 2px rgba(228, 121, 17, 0.5)`).
-   - Hộp báo lỗi Amazon "There was a problem" với icon cảnh báo màu đỏ.
+- Biểu trưng Amazon có đường cong hình nụ cười màu cam (`#FF9900`).
+- Khung biểu mẫu nằm giữa trang, có nền trắng, viền màu `#d5d9d9` và các góc bo tròn 8 px.
+- Nút chính có màu vàng `#ffd814` và chuyển sang `#f7ca00` khi người dùng di chuột lên nút.
+- Khi người dùng chọn ô nhập liệu, ô có quầng sáng màu cam (`box-shadow: 0 0 3px 2px rgba(228, 121, 17, 0.5)`).
+- Hộp báo lỗi hiển thị thông báo **There was a problem** kèm biểu tượng cảnh báo màu đỏ.
 
-2. **Axios Interceptor tự động refresh**:
-   - `src/lib/axios.js` tự động gắn `Authorization: Bearer <accessToken>`.
-   - Khi API trả về mã lỗi `401 Unauthorized`, interceptor tự động xếp hàng các request đồng thời, gọi `POST /api/auth/refresh` (cookie `httpOnly` được gửi tự động nhờ `withCredentials: true`), cập nhật token mới vào bộ nhớ và retry request gốc một cách trong suốt.
+#### Tự động làm mới mã truy cập bằng Axios
 
-3. **Next.js Route Protection (`src/middleware.js`)**:
-   - Kiểm tra các route `/orders` và `/checkout`.
-   - Nếu chưa đăng nhập: tự động điều hướng sang `/signin?redirect=/orders` (hoặc `/checkout`).
-   - Sau khi người dùng đăng nhập thành công, hệ thống tự động đưa người dùng trở lại đúng trang mục tiêu ban đầu.
+1. `frontend/src/lib/axios.js` tự động thêm tiêu đề `Authorization: Bearer <accessToken>` vào yêu cầu.
+2. Khi API trả về `401 Unauthorized`, các yêu cầu đồng thời cùng chờ một lần gọi `POST /api/auth/refresh`. Với cấu hình `withCredentials: true`, trình duyệt tự gửi cookie `httpOnly` chứa mã làm mới.
+3. Axios lưu mã truy cập mới vào bộ nhớ rồi gửi lại các yêu cầu ban đầu.
+
+#### Kiểm tra đăng nhập trước khi truy cập trang
+
+- `frontend/src/middleware.js` kiểm tra cookie phiên khi người dùng truy cập `/orders`, `/account`, `/seller` và các trang con.
+- Nếu chưa đăng nhập, người dùng được chuyển đến trang đăng nhập. Tham số `redirect` lưu đường dẫn ban đầu, chẳng hạn `/signin?redirect=/orders`.
+- Sau khi đăng nhập thành công, người dùng được đưa trở lại trang đã yêu cầu.
