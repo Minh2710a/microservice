@@ -63,6 +63,7 @@ ${Number(order.discount_amount) > 0 ? `<div><dt>Discount</dt><dd>−${money(orde
 ${active ? `<form method="post">
 <button name="outcome" value="success">Confirm payment</button>
 <button name="outcome" value="cancelled">Cancel payment</button>
+${order.demo_enabled ? '<button name="outcome" value="expired">Forward 15m</button>' : ''}
 </form>` : '<p>You can close this page and return to your order.</p>'}
 </section></main></body></html>`;
 }
@@ -92,12 +93,14 @@ export function createQrRouter(orders) {
       if (req.method !== 'POST') return res.send(page(order));
 
       const outcome = req.body?.outcome;
-      if (!['success', 'cancelled'].includes(outcome)) return res.sendStatus(400);
+      const demoExpire = outcome === 'expired' && order.demo_enabled;
+      if (!demoExpire && !['success', 'cancelled'].includes(outcome)) return res.sendStatus(400);
       const result = await orders.handlePaymentResult({
         orderId: order.id, outcome,
         payment: { method: 'qr', sessionId, amount: Number(order.total_amount), currency: order.currency },
       });
-      if (result.statusCode !== 200 && result.body.code !== 'QR_SESSION_CLOSED') {
+      if (result.statusCode !== 200 && result.body.code !== 'QR_SESSION_CLOSED' &&
+          !(demoExpire && result.body.code === 'NOT_AWAITING_PAYMENT')) {
         return res.status(503).send('Could not process the payment. Please try again.');
       }
       // Reload the persisted status without replaying the form or sharing buyer data.

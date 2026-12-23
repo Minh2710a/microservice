@@ -9,7 +9,7 @@ import { startOrderMessaging } from './messaging/order.messaging.js';
 import { startGrpcServer } from './grpc/server.js';
 import { getPaymentConfig } from './config/paymentClient.js';
 import { createPaymentInternalRouter } from './routes/payment.internal.js';
-import { handlePaymentResult } from './services/order.saga.js';
+import { expireOrder, handlePaymentResult } from './services/order.saga.js';
 
 dotenv.config();
 
@@ -47,7 +47,7 @@ app.use(
 );
 
 app.use(express.json());
-app.use('/internal/payments', createPaymentInternalRouter({ query, handlePaymentResult }));
+app.use('/internal/payments', createPaymentInternalRouter({ query, handlePaymentResult, expireOrder }));
 
 if (process.env.NODE_ENV !== 'production') {
   app.use((req, res, next) => {

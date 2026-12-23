@@ -24,6 +24,7 @@ test('order and payment services communicate over authenticated HTTP', async (t)
     reservation_expires_at: new Date(Date.now() + 60000).toISOString(),
   };
   let applied = 0;
+  let expirations = 0;
   const orderApp = express();
   orderApp.use(express.json());
   orderApp.use('/internal/payments', createPaymentInternalRouter({
@@ -31,6 +32,14 @@ test('order and payment services communicate over authenticated HTTP', async (t)
       assert.match(sql, /payment_method = \$1 AND payment_session_id = \$2/);
       const found = params[0] === 'qr' && params[1] === saved.payment_session_id;
       return { rowCount: Number(found), rows: found ? [saved] : [] };
+    },
+    expireOrder: async (orderId, { requireDue, payment }) => {
+      assert.equal(orderId, saved.id);
+      assert.equal(requireDue, false);
+      assert.ok(matchesOrderPayment(saved, payment));
+      expirations++;
+      saved.status = 'EXPIRED';
+      return true;
     },
     handlePaymentResult: async ({ orderId, outcome, payment }) => {
       if (orderId !== saved.id || !matchesOrderPayment(saved, payment)) return { statusCode: 400, body: { code: 'PAYMENT_MISMATCH' } };
@@ -91,9 +100,40 @@ test('order and payment services communicate over authenticated HTTP', async (t)
     assert.equal(applied, 0);
   });
   const submit = outcome => fetch(first.url, { method: 'POST', body: new URLSearchParams({ outcome }) });
+  await t.test('Forward 15m is unavailable in production and when demos are disabled', async () => {
+    for (const [mode, enabled] of [['production', 'true'], ['development', 'false']]) {
+      process.env.NODE_ENV = mode;
+      process.env.ENABLE_DEMO_ENDPOINTS = enabled;
+      assert.doesNotMatch(await (await fetch(first.url)).text(), /Forward 15m/);
+      assert.equal((await submit('expired')).status, 400);
+      const response = await post(origin(orderServer), 'results', { orderId: saved.id, outcome: 'expired', payment });
+      assert.equal(response.status, 400);
+    }
+    assert.equal(expirations, 0);
+    assert.equal(applied, 0);
+  });
   await t.test('cancellation passes through both services and closes the session', async () => {
     assert.match(await (await submit('cancelled')).text(), /Payment cancelled/);
     assert.match(await (await submit('success')).text(), /Payment cancelled/);
+    assert.equal(applied, 1);
+  });
+  await t.test('scanning a demo QR offers three actions and Forward 15m closes the session once', async () => {
+    process.env.NODE_ENV = 'development';
+    process.env.ENABLE_DEMO_ENDPOINTS = 'true';
+    saved.status = 'AWAITING_PAYMENT';
+    const session = await createPaymentSession('qr', saved);
+    saved.payment_session_id = session.sessionId;
+    const page = await (await fetch(session.url)).text();
+    assert.deepEqual([...page.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(match => match[1]),
+      ['Confirm payment', 'Cancel payment', 'Forward 15m']);
+    assert.equal(expirations, 0);
+    for (const outcome of ['expired', 'success', 'cancelled', 'expired']) {
+      const response = await fetch(session.url, { method: 'POST', body: new URLSearchParams({ outcome }) });
+      const result = await response.text();
+      assert.match(result, /Payment link expired/);
+      assert.doesNotMatch(result, /<button/);
+    }
+    assert.equal(expirations, 1);
     assert.equal(applied, 1);
   });
   const refund = { ...payment, idempotencyKey: 'return_12345' };

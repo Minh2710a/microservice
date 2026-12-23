@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { timingSafeEqual } from 'node:crypto';
+import { mockEnabled } from '../config/demo.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const QR_SESSION = /^qr_[A-Za-z0-9_-]{32}$/;
 const asyncRoute = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 
 // Only payment-service can submit results or look up a provider session.
-export const createPaymentInternalRouter = ({ query, handlePaymentResult }) => {
+export const createPaymentInternalRouter = ({ query, handlePaymentResult, expireOrder }) => {
   const router = Router();
   router.use((req, res, next) => {
     const secret = process.env.PAYMENT_INTERNAL_API_KEY;
@@ -35,15 +36,21 @@ export const createPaymentInternalRouter = ({ query, handlePaymentResult }) => {
       [method, sessionId]
     );
     if (!found.rowCount) return res.status(404).json({ success: false, code: 'ORDER_NOT_FOUND' });
-    return res.json({ success: true, order: found.rows[0] });
+    return res.json({ success: true, order: { ...found.rows[0], demo_enabled: mockEnabled() } });
   }));
   router.post('/results', asyncRoute(async (req, res) => {
     const { orderId, outcome, payment } = req.body || {};
-    if (!UUID.test(orderId || '') || !['success', 'cancelled'].includes(outcome) ||
+    const demoExpire = outcome === 'expired' && mockEnabled();
+    if (!UUID.test(orderId || '') || (!demoExpire && !['success', 'cancelled'].includes(outcome)) ||
         payment?.method !== 'qr' || !QR_SESSION.test(payment.sessionId) ||
         !Number.isSafeInteger(payment.amount) || payment.amount < 0 ||
         typeof payment.currency !== 'string' || payment.currency.toUpperCase() !== 'VND') {
       return res.status(400).json({ success: false, code: 'PAYMENT_MISMATCH' });
+    }
+    if (demoExpire) {
+      const expired = await expireOrder(orderId, { requireDue: false, payment });
+      if (!expired) return res.status(409).json({ success: false, code: 'NOT_AWAITING_PAYMENT' });
+      return res.json({ success: true });
     }
     const result = await handlePaymentResult({ orderId, outcome, payment });
     return res.status(result.statusCode).json(result.body);

@@ -554,10 +554,10 @@ export const cancelOrder = async ({ orderId, userId }) => {
 
 /**
  * Expire an unpaid order and return its stock & vouchers.
- * @param {{requireDue?: boolean}} options requireDue=true only expires orders whose window elapsed
+ * @param {{requireDue?: boolean, payment?: object}} options QR demos must match the locked order's payment session.
  * @returns {Promise<boolean>} true when the order was expired by this call
  */
-export const expireOrder = async (orderId, { requireDue = false } = {}) => {
+export const expireOrder = async (orderId, { requireDue = false, payment } = {}) => {
   const outcome = await withTransaction(async (client) => {
     const run = client.query.bind(client);
     const found = await client.query(
@@ -569,6 +569,7 @@ export const expireOrder = async (orderId, { requireDue = false } = {}) => {
     );
     if (found.rowCount === 0) return { expired: false };
     const order = found.rows[0];
+    if (payment !== undefined && !matchesOrderPayment(order, payment)) return { expired: false };
 
     const release = await inventory.releaseReservation({
       reservationId: order.reservation_id,

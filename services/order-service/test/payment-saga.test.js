@@ -36,7 +36,7 @@ mock.module('../src/services/voucher.service.js', { namedExports: {
   reserveVouchersForOrder: async () => ({}), commitVouchersInTx: async () => [], releaseVouchersInTx: async () => [],
   releaseVouchersRedis: async () => {}, clearVoucherLocksRedis: async () => {},
 } });
-const { handlePaymentResult } = await import('../src/services/order.saga.js');
+const { expireOrder, handlePaymentResult } = await import('../src/services/order.saga.js');
 const payment = { method: 'qr', sessionId: 'qr_' + 'a'.repeat(32), amount: 150000, currency: 'vnd' };
 beforeEach(() => {
   order = { id: 'order-1', status: 'AWAITING_PAYMENT', payment_method: 'qr', payment_session_id: 'qr_' + 'a'.repeat(32), total_amount: '150000.00', currency: 'VND', reservation_id: 'hold-1', reservation_expires_at: new Date(Date.now() + 60000) };
@@ -46,6 +46,18 @@ beforeEach(() => {
   queries.length = 0;
 });
 const pay = (outcome = 'success', details = payment) => handlePaymentResult({ orderId: 'order-1', outcome, payment: details });
+
+test('QR fast-forward verifies the session before releasing stock and blocks later payment', async () => {
+  const forward = details => expireOrder(order.id, { requireDue: false, payment: details });
+  assert.equal(await forward({ ...payment, sessionId: 'qr_' + 'b'.repeat(32) }), false);
+  assert.equal(await forward({ ...payment, amount: 1 }), false);
+  assert.equal(releases, 0);
+  assert.equal(await forward(payment), true);
+  assert.equal(order.status, 'EXPIRED');
+  assert.equal((await pay()).body.code, 'QR_SESSION_CLOSED');
+  assert.equal(releases, 1);
+  assert.equal(commits + events, 0);
+});
 
 test('duplicate success commits stock and emits order.paid once, even after fulfillment', async () => {
   assert.equal((await pay()).statusCode, 200);
